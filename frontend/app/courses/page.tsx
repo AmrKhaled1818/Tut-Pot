@@ -5,9 +5,11 @@ import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { courseService } from "@/services/course.service";
 import { useAuth } from "@/lib/auth-context";
 import { GlassCard } from "@/components/ui/GlassCard";
+import { GradientButton } from "@/components/ui/GradientButton";
 import { UsersIcon, ChartIcon } from "@/components/icons";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { UserRole } from "@/types";
 
 export default function CoursesPage() {
   const { user } = useAuth();
@@ -22,9 +24,12 @@ export default function CoursesPage() {
     if (!user) return;
     setLoading(true);
     try {
-      const data = user.role === "TA"
-        ? await courseService.getCoursesByTA(user.id)
-        : await courseService.getCoursesByStudent(user.id);
+      let data;
+      if (user.role === UserRole.ADMIN || user.role === UserRole.TA) {
+        data = await courseService.getAllCourses();
+      } else {
+        data = await courseService.getCoursesByStudent(user.id);
+      }
       setCourses(data);
     } catch (error) {
       console.error("Failed to load courses:", error);
@@ -50,9 +55,17 @@ export default function CoursesPage() {
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
+            className="flex items-center justify-between"
           >
-            <h1 className="text-4xl font-bold text-white mb-2">Courses</h1>
-            <p className="text-gray-400">Browse and manage your courses</p>
+            <div>
+              <h1 className="text-4xl font-bold text-white mb-2">Courses</h1>
+              <p className="text-gray-400">Browse and manage your courses</p>
+            </div>
+            {user?.role === UserRole.ADMIN && (
+              <Link href="/courses/create">
+                <GradientButton>Create Course</GradientButton>
+              </Link>
+            )}
           </motion.div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

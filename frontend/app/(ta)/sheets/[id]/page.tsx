@@ -78,7 +78,7 @@ export default function SheetDetailPage() {
 
   if (loading || !sheet) {
     return (
-      <ProtectedRoute allowedRoles={[UserRole.TA]}>
+      <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-white text-xl">Loading...</div>
         </div>
@@ -86,10 +86,11 @@ export default function SheetDetailPage() {
     );
   }
 
-  const canEdit = sheet.creatorId === user?.id;
+  // TAs and Admins can always edit sheets and add questions
+  const canEdit = user?.role === UserRole.TA || user?.role === UserRole.ADMIN;
 
   return (
-    <ProtectedRoute allowedRoles={[UserRole.TA]}>
+    <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
       <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Header */}

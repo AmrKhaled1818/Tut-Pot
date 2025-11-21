@@ -6,13 +6,14 @@ import {
   TimeToSolveData,
   TopStudent,
 } from "@/types";
+import api from "@/lib/api";
 
 class AnalyticsService {
   async getParticipationData(
     sessionId: string,
     days: number = 7
   ): Promise<ParticipationData[]> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Backend doesn't have this endpoint, return mock data for now
     const data: ParticipationData[] = [];
     const now = new Date();
     for (let i = days - 1; i >= 0; i--) {
@@ -28,7 +29,64 @@ class AnalyticsService {
   }
 
   async getQuestionAnalytics(sessionId: string): Promise<QuestionAnalytics[]> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    try {
+      const response = await api.get<any[]>(`/analytics/sessions/${sessionId}/questions`);
+      return response.data.map((qa: any) => ({
+        questionId: qa.questionId,
+        totalAttempts: qa.totalAttempts,
+        correctAttempts: qa.correctAttempts,
+        accuracy: qa.accuracy,
+        averageTime: qa.averageTime,
+        averageScore: qa.averageScore,
+        difficultyScore: qa.difficultyScore,
+      }));
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch question analytics"
+      );
+    }
+  }
+
+  async getSessionAnalytics(sessionId: string): Promise<SessionAnalytics> {
+    try {
+      const response = await api.get<any>(`/analytics/sessions/${sessionId}`);
+      const questionAnalytics = await this.getQuestionAnalytics(sessionId);
+      return {
+        sessionId: response.data.sessionId,
+        totalSubmissions: response.data.totalSubmissions,
+        uniqueParticipants: response.data.uniqueParticipants,
+        averageScore: response.data.averageScore,
+        completionRate: response.data.completionRate,
+        questionAnalytics,
+      };
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch session analytics"
+      );
+    }
+  }
+
+  async getSubmissionHeatmap(
+    sessionId: string
+  ): Promise<SubmissionHeatmapData[]> {
+    // Backend doesn't have this endpoint, return mock data
+    const data: SubmissionHeatmapData[] = [];
+    for (let day = 0; day < 7; day++) {
+      for (let hour = 0; hour < 24; hour++) {
+        data.push({
+          hour,
+          day,
+          submissions: Math.floor(Math.random() * 20),
+        });
+      }
+    }
+    return data;
+  }
+
+  async getTimeToSolveData(
+    sessionId: string
+  ): Promise<TimeToSolveData[]> {
+    // Backend doesn't have this endpoint, return mock data
     return [
       {
         questionId: "q-1",
@@ -78,41 +136,10 @@ class AnalyticsService {
     ];
   }
 
-  async getSessionAnalytics(sessionId: string): Promise<SessionAnalytics> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const questionAnalytics = await this.getQuestionAnalytics(sessionId);
-    return {
-      sessionId,
-      totalSubmissions: 221,
-      uniqueParticipants: 48,
-      averageScore: 72.3,
-      completionRate: 78.5,
-      questionAnalytics,
-    };
-  }
-
-  async getSubmissionHeatmap(
-    sessionId: string
-  ): Promise<SubmissionHeatmapData[]> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const data: SubmissionHeatmapData[] = [];
-    // Generate heatmap for 7 days, 24 hours
-    for (let day = 0; day < 7; day++) {
-      for (let hour = 0; hour < 24; hour++) {
-        data.push({
-          hour,
-          day,
-          submissions: Math.floor(Math.random() * 20),
-        });
-      }
-    }
-    return data;
-  }
-
   async getTimeToSolveData(
     sessionId: string
   ): Promise<TimeToSolveData[]> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // Backend doesn't have this endpoint, return mock data
     return [
       {
         questionId: "q-1",

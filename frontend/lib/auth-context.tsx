@@ -30,8 +30,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const login = async (email: string, password: string, role: UserRole) => {
-    const response = await authService.login({ email, password, role });
-    setUser(response.user);
+    try {
+      const response = await authService.login({ email, password, role });
+      setUser(response.user);
+    } catch (error: any) {
+      // Re-throw error so the calling component can handle it
+      throw error;
+    }
   };
 
   const logout = async () => {

@@ -47,7 +47,7 @@ export default function TADashboard() {
   };
 
   return (
-    <ProtectedRoute allowedRoles={[UserRole.TA]}>
+    <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
       <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Header */}
@@ -59,7 +59,9 @@ export default function TADashboard() {
               Welcome, {user?.name}!
             </h1>
             <p className="text-gray-400">
-              Manage courses, sessions, and view analytics
+              {user?.role === UserRole.ADMIN 
+                ? "Manage courses, sessions, and view analytics (Admin)" 
+                : "Manage courses, sessions, and view analytics"}
             </p>
           </motion.div>
 
@@ -71,12 +73,28 @@ export default function TADashboard() {
           >
             <GlassCard className="p-6">
               <h2 className="text-2xl font-bold text-white mb-4">Quick Actions</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Link href="/sessions/create">
-                  <GradientButton className="w-full text-center">
-                    Create Session
-                  </GradientButton>
-                </Link>
+              <div className={`grid gap-4 ${user?.role === UserRole.ADMIN ? 'grid-cols-1 md:grid-cols-4' : 'grid-cols-1 md:grid-cols-4'}`}>
+                {user?.role === UserRole.ADMIN && (
+                  <Link href="/courses/create">
+                    <GradientButton className="w-full text-center">
+                      Create Course
+                    </GradientButton>
+                  </Link>
+                )}
+                {user?.role === UserRole.TA && (
+                  <>
+                    <Link href="/sessions/create">
+                      <GradientButton className="w-full text-center">
+                        Create Session
+                      </GradientButton>
+                    </Link>
+                    <Link href="/sheets/select-course">
+                      <GradientButton className="w-full text-center">
+                        Create Sheet
+                      </GradientButton>
+                    </Link>
+                  </>
+                )}
                 <Link href="/courses">
                   <GradientButton variant="secondary" className="w-full text-center">
                     Manage Sheets

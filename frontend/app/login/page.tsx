@@ -8,25 +8,53 @@ import { GradientButton } from "@/components/ui/GradientButton";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { XPIcon, TargetIcon } from "@/components/icons";
 import { motion } from "framer-motion";
+import { authService } from "@/services/auth.service";
 
 export default function LoginPage() {
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>(UserRole.STUDENT);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { login } = useAuth();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     setLoading(true);
     try {
-      await login(email, password, role);
-      router.push(
-        role === UserRole.STUDENT ? "/student-dashboard" : "/ta-dashboard"
-      );
-    } catch (error) {
-      console.error("Login failed:", error);
+      if (isSignUp) {
+        // Register new user
+        const response = await authService.register({
+          email,
+          password,
+          name,
+          role,
+        });
+        // After successful registration, log them in
+        await login(email, password, role);
+        if (role === UserRole.STUDENT) {
+          router.push("/student-dashboard");
+        } else {
+          // TA and ADMIN both go to ta-dashboard
+          router.push("/ta-dashboard");
+        }
+      } else {
+        // Login existing user
+        await login(email, password, role);
+        if (role === UserRole.STUDENT) {
+          router.push("/student-dashboard");
+        } else {
+          // TA and ADMIN both go to ta-dashboard
+          router.push("/ta-dashboard");
+        }
+      }
+    } catch (error: any) {
+      setError(error.message || "An error occurred. Please try again.");
+      console.error(isSignUp ? "Registration failed:" : "Login failed:", error);
     } finally {
       setLoading(false);
     }
@@ -90,9 +118,29 @@ export default function LoginPage() {
         >
           <GlassCard className="p-8">
             <h2 className="text-3xl font-bold text-white mb-6 text-center">
-              Welcome Back
+              {isSignUp ? "Create Account" : "Welcome Back"}
             </h2>
+            {error && (
+              <div className="mb-4 p-3 rounded-lg bg-red-500/20 border border-red-500/50 text-red-200 text-sm">
+                {error}
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="space-y-6">
+              {isSignUp && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Name
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
+                    placeholder="Enter your name"
+                    required
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
                   Email
@@ -117,7 +165,13 @@ export default function LoginPage() {
                   className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
                   placeholder="Enter your password"
                   required
+                  minLength={isSignUp ? 6 : undefined}
                 />
+                {isSignUp && (
+                  <p className="mt-1 text-xs text-gray-400">
+                    Password must be at least 6 characters
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
@@ -138,11 +192,31 @@ export default function LoginPage() {
                 className="w-full"
                 disabled={loading}
               >
-                {loading ? "Logging in..." : "Sign In"}
+                {loading
+                  ? isSignUp
+                    ? "Creating account..."
+                    : "Logging in..."
+                  : isSignUp
+                  ? "Sign Up"
+                  : "Sign In"}
               </GradientButton>
             </form>
-            <div className="mt-6 text-center text-sm text-gray-400">
-              Demo: Use any email/password and select your role
+            <div className="mt-6 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignUp(!isSignUp);
+                  setError(null);
+                  setName("");
+                  setEmail("");
+                  setPassword("");
+                }}
+                className="text-sm text-purple-400 hover:text-purple-300 transition-colors"
+              >
+                {isSignUp
+                  ? "Already have an account? Sign in"
+                  : "Don't have an account? Sign up"}
+              </button>
             </div>
           </GlassCard>
         </motion.div>

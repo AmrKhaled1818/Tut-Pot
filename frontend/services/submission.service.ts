@@ -4,7 +4,38 @@ import {
   GradingResult,
   SubmissionStatus,
 } from "@/types";
-import { questionService } from "./question.service";
+import api from "@/lib/api";
+
+// Helper to transform backend submission to frontend Submission
+const transformSubmission = (backendSubmission: any): Submission => {
+  return {
+    id: backendSubmission.id,
+    questionId: backendSubmission.questionId,
+    sessionId: backendSubmission.sessionId,
+    userId: backendSubmission.userId,
+    code: backendSubmission.code,
+    selectedOptionId: backendSubmission.selectedOptionId,
+    answer: backendSubmission.answer,
+    status: backendSubmission.status as SubmissionStatus,
+    score: backendSubmission.score,
+    maxScore: backendSubmission.maxScore,
+    executionTime: backendSubmission.executionTime,
+    memoryUsed: backendSubmission.memoryUsed,
+    language: backendSubmission.language,
+    attemptNumber: backendSubmission.attemptNumber,
+    submittedAt: new Date(backendSubmission.submittedAt),
+    testResults: backendSubmission.testResults?.map((tr: any) => ({
+      testCaseId: tr.testCaseId,
+      passed: tr.passed,
+      input: tr.input,
+      expectedOutput: tr.expectedOutput,
+      actualOutput: tr.actualOutput,
+      executionTime: tr.executionTime,
+      memoryUsed: tr.memoryUsed,
+      error: tr.error,
+    })),
+  };
+};
 
 // Mock submissions data - Enhanced with comprehensive test data
 const mockSubmissions: Submission[] = [
@@ -184,104 +215,87 @@ const mockSubmissions: Submission[] = [
 
 class SubmissionService {
   async createSubmission(input: CreateSubmissionInput): Promise<GradingResult> {
-    await new Promise((resolve) => setTimeout(resolve, 1000)); // Simulate grading time
+    try {
+      const response = await api.post<any>("/submissions", {
+        questionId: input.questionId,
+        sessionId: input.sessionId,
+        code: input.code,
+        selectedOptionId: input.selectedOptionId,
+        answer: input.answer,
+        language: input.language,
+      });
 
-    const question = await questionService.getQuestionById(input.questionId);
-    if (!question) throw new Error("Question not found");
-
-    let status = SubmissionStatus.PASSED;
-    let score = 0;
-    const maxScore = question.points;
-    const testResults: GradingResult["testResults"] = [];
-
-    // Mock grading logic
-    if (question.type === "CODING" && input.code) {
-      // Simulate test case execution
-      for (const testCase of question.testCases || []) {
-        // Mock: random pass/fail for demonstration
-        const passed = Math.random() > 0.3; // 70% pass rate
-        if (!passed) status = SubmissionStatus.FAILED;
-
-        testResults.push({
-          testCaseId: testCase.id,
-          passed,
-          input: testCase.input,
-          expectedOutput: testCase.expectedOutput,
-          actualOutput: passed ? testCase.expectedOutput : "Wrong output",
-          executionTime: 0.01 + Math.random() * 0.05,
-          memoryUsed: 256 + Math.random() * 512,
-        });
-
-        if (passed) {
-          score += testCase.points;
-        }
-      }
-    } else if (question.type === "MCQ" && input.selectedOptionId) {
-      const selectedOption = question.mcqOptions?.find(
-        (opt) => opt.id === input.selectedOptionId
+      const result = response.data;
+      return {
+        submissionId: result.id,
+        status: result.status as SubmissionStatus,
+        testResults: result.testResults?.map((tr: any) => ({
+          testCaseId: tr.testCaseId,
+          passed: tr.passed,
+          input: tr.input,
+          expectedOutput: tr.expectedOutput,
+          actualOutput: tr.actualOutput,
+          executionTime: tr.executionTime,
+          memoryUsed: tr.memoryUsed,
+          error: tr.error,
+        })),
+        score: result.score,
+        maxScore: result.maxScore,
+        executionTime: result.executionTime,
+        memoryUsed: result.memoryUsed,
+      };
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to submit answer"
       );
-      const passed = selectedOption?.isCorrect || false;
-      status = passed ? SubmissionStatus.PASSED : SubmissionStatus.FAILED;
-      score = passed ? maxScore : 0;
     }
-
-    const submission: Submission = {
-      id: `sub-${Date.now()}`,
-      questionId: input.questionId,
-      sessionId: input.sessionId,
-      userId: "student-1", // Should come from auth context
-      code: input.code,
-      selectedOptionId: input.selectedOptionId,
-      answer: input.answer,
-      status,
-      testResults,
-      score,
-      maxScore,
-      executionTime: testResults.reduce((sum, t) => sum + (t.executionTime || 0), 0),
-      memoryUsed: Math.max(...testResults.map((t) => t.memoryUsed || 0)),
-      language: input.language,
-      attemptNumber: 1, // Should be calculated
-      submittedAt: new Date(),
-    };
-
-    mockSubmissions.push(submission);
-
-    return {
-      submissionId: submission.id,
-      status,
-      testResults,
-      score,
-      maxScore,
-      executionTime: submission.executionTime,
-      memoryUsed: submission.memoryUsed,
-    };
   }
 
   async getSubmissionsBySession(sessionId: string): Promise<Submission[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return mockSubmissions.filter((s) => s.sessionId === sessionId);
+    try {
+      const response = await api.get<any[]>("/submissions", {
+        params: { sessionId },
+      });
+      return response.data.map(transformSubmission);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch submissions"
+      );
+    }
   }
 
   async getSubmissionsByQuestion(questionId: string): Promise<Submission[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return mockSubmissions.filter((s) => s.questionId === questionId);
+    try {
+      const response = await api.get<any[]>("/submissions", {
+        params: { questionId },
+      });
+      return response.data.map(transformSubmission);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch submissions"
+      );
+    }
   }
 
   async getSubmissionById(id: string): Promise<Submission | null> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const submission = mockSubmissions.find((s) => s.id === id);
-    if (!submission) return null;
-
-    const question = await questionService.getQuestionById(submission.questionId);
-    return {
-      ...submission,
-      question: question || undefined,
-    };
+    try {
+      const response = await api.get<any>(`/submissions/${id}`);
+      return transformSubmission(response.data);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return null;
+      }
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch submission"
+      );
+    }
   }
 
   async getUserSubmissions(userId: string): Promise<Submission[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return mockSubmissions.filter((s) => s.userId === userId);
+    // Backend doesn't have a direct endpoint for user submissions
+    // We'll need to get all submissions and filter client-side
+    // For now, return empty array or implement if backend adds this endpoint
+    return [];
   }
 }
 

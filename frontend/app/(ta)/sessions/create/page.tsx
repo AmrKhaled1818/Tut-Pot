@@ -61,7 +61,10 @@ export default function CreateSessionPage() {
 
   const loadCourses = async () => {
     if (!user) return;
-    const data = await courseService.getCoursesByTA(user.id);
+    // Admins can see all courses, TAs see only their courses
+    const data = user.role === UserRole.ADMIN 
+      ? await courseService.getAllCourses()
+      : await courseService.getCoursesByTA(user.id);
     setCourses(data);
   };
 
@@ -72,7 +75,12 @@ export default function CreateSessionPage() {
         sheetService.getMySheets(formData.courseId, user.id),
         sheetService.getPublicSheets(formData.courseId, user.id),
       ]);
-      setAvailableSheets([...mySheets, ...publicSheets]);
+      // Deduplicate sheets by ID (a sheet can be both in mySheets and publicSheets)
+      const allSheets = [...mySheets, ...publicSheets];
+      const uniqueSheets = Array.from(
+        new Map(allSheets.map((sheet) => [sheet.id, sheet])).values()
+      );
+      setAvailableSheets(uniqueSheets);
     } catch (error) {
       console.error("Failed to load sheets:", error);
     }
@@ -131,9 +139,10 @@ export default function CreateSessionPage() {
       // Publish the session
       await sessionService.publishSession(session.id);
       router.push(`/courses/${formData.courseId}`);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to create session:", error);
-      alert("Failed to create session. Please try again.");
+      const errorMessage = error.message || "Failed to create session. Please try again.";
+      alert(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -147,7 +156,7 @@ export default function CreateSessionPage() {
   ];
 
   return (
-    <ProtectedRoute allowedRoles={[UserRole.TA]}>
+    <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
       <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
         <div className="max-w-4xl mx-auto space-y-6">
           {/* Progress Steps */}
@@ -270,13 +279,13 @@ export default function CreateSessionPage() {
                     </h2>
                     {formData.courseId ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[500px] overflow-y-auto">
-                        {availableSheets.map((sheet) => {
+                        {availableSheets.map((sheet, idx) => {
                           const isSelected = selectedSheets.some(
                             (s) => s.id === sheet.id
                           );
                           return (
                             <motion.div
-                              key={sheet.id}
+                              key={`${sheet.id}-${idx}`}
                               whileHover={{ scale: 1.02 }}
                               whileTap={{ scale: 0.98 }}
                               onClick={() => toggleSheet(sheet)}

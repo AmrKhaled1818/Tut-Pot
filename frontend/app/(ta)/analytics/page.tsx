@@ -83,7 +83,7 @@ export default function AnalyticsPage() {
   };
 
   return (
-    <ProtectedRoute allowedRoles={[UserRole.TA]}>
+    <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
       <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-6">
           <motion.div

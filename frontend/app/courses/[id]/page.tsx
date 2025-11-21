@@ -38,7 +38,11 @@ export default function CourseDetailPage() {
       setCourse(courseData);
 
       const sessionsData = await sessionService.getAllSessions(courseId);
-      setSessions(sessionsData);
+      // Deduplicate sessions by ID to prevent duplicate key errors
+      const uniqueSessions = Array.from(
+        new Map(sessionsData.map((session) => [session.id, session])).values()
+      );
+      setSessions(uniqueSessions);
     } catch (error) {
       console.error("Failed to load course:", error);
     } finally {
@@ -121,7 +125,7 @@ export default function CourseDetailPage() {
                 {sessions.length > 0 ? (
                   sessions.map((session, idx) => (
                     <motion.div
-                      key={session.id}
+                      key={`${session.id}-${idx}`}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}

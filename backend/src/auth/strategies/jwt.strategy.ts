@@ -29,7 +29,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException();
     }
 
-    return user;
+    // Use the role from the token payload (which may have been overridden during login)
+    // This allows the "loose authorization" feature to work correctly
+    return {
+      ...user,
+      role: payload.role || user.role,
+    };
   }
 }
 

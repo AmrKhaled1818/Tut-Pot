@@ -1,80 +1,97 @@
 import { Course, CourseWithStats } from "@/types";
+import api from "@/lib/api";
 
-// Mock courses data
-const mockCourses: CourseWithStats[] = [
-  {
-    id: "course-1",
-    name: "Data Structures and Algorithms",
-    code: "CS201",
-    description: "Introduction to fundamental data structures and algorithms",
-    adminId: "admin-1",
-    studentCount: 150,
-    taCount: 5,
-    activeSessionsCount: 3,
-    todayActivity: 47,
-    createdAt: new Date("2024-01-15"),
-    updatedAt: new Date("2024-12-01"),
-  },
-  {
-    id: "course-2",
-    name: "Object-Oriented Programming",
-    code: "CS102",
-    description: "Principles of OOP with Java and design patterns",
-    adminId: "admin-1",
-    studentCount: 200,
-    taCount: 8,
-    activeSessionsCount: 2,
-    todayActivity: 62,
-    createdAt: new Date("2024-01-10"),
-    updatedAt: new Date("2024-12-01"),
-  },
-  {
-    id: "course-3",
-    name: "Software Engineering",
-    code: "CS301",
-    description: "Software development lifecycle and methodologies",
-    adminId: "admin-1",
-    studentCount: 120,
-    taCount: 4,
-    activeSessionsCount: 1,
-    todayActivity: 28,
-    createdAt: new Date("2024-02-01"),
-    updatedAt: new Date("2024-11-28"),
-  },
-];
+// Helper to transform backend course to frontend CourseWithStats
+const transformCourse = (backendCourse: any): CourseWithStats => {
+  const enrolledUsers = backendCourse.enrolledUsers || [];
+  const sessions = backendCourse.sessions || [];
+  
+  // Calculate stats from enrolled users
+  const studentCount = enrolledUsers.filter((u: any) => u.role === "STUDENT").length;
+  const taCount = enrolledUsers.filter((u: any) => u.role === "TA").length;
+  
+  // Calculate active sessions
+  const now = new Date();
+  const activeSessionsCount = sessions.filter((s: any) => {
+    const opensAt = new Date(s.opensAt);
+    const closesAt = new Date(s.closesAt);
+    return opensAt <= now && closesAt >= now && s.status === "ACTIVE";
+  }).length;
+
+  return {
+    id: backendCourse.id,
+    name: backendCourse.name,
+    code: backendCourse.code,
+    description: backendCourse.description,
+    adminId: backendCourse.adminId,
+    studentCount,
+    taCount,
+    activeSessionsCount,
+    todayActivity: 0, // Backend doesn't provide this, default to 0
+    createdAt: new Date(backendCourse.createdAt),
+    updatedAt: new Date(backendCourse.updatedAt),
+  };
+};
 
 class CourseService {
   async getAllCourses(): Promise<CourseWithStats[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return mockCourses;
+    try {
+      const response = await api.get<any[]>("/courses");
+      return response.data.map(transformCourse);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch courses"
+      );
+    }
   }
 
   async getCourseById(id: string): Promise<CourseWithStats | null> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    return mockCourses.find((c) => c.id === id) || null;
+    try {
+      const response = await api.get<any>(`/courses/${id}`);
+      return transformCourse(response.data);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return null;
+      }
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch course"
+      );
+    }
   }
 
   async getCoursesByTA(taId: string): Promise<CourseWithStats[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    // Mock: return all courses for now
-    return mockCourses;
+    // Backend returns courses based on user role, so we can use getAllCourses
+    return this.getAllCourses();
   }
 
   async getCoursesByStudent(studentId: string): Promise<CourseWithStats[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    // Mock: return all courses for now
-    return mockCourses;
+    // Backend returns courses based on user role, so we can use getAllCourses
+    return this.getAllCourses();
   }
 
   async createCourse(course: Omit<Course, "id" | "createdAt" | "updatedAt">): Promise<Course> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const newCourse: Course = {
-      ...course,
-      id: `course-${Date.now()}`,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    return newCourse;
+    try {
+      const response = await api.post<any>("/courses", {
+        name: course.name,
+        code: course.code,
+        description: course.description,
+      });
+      
+      const backendCourse = response.data;
+      return {
+        id: backendCourse.id,
+        name: backendCourse.name,
+        code: backendCourse.code,
+        description: backendCourse.description,
+        adminId: backendCourse.adminId,
+        createdAt: new Date(backendCourse.createdAt),
+        updatedAt: new Date(backendCourse.updatedAt),
+      };
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to create course"
+      );
+    }
   }
 }
 
