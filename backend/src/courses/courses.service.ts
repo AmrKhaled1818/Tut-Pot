@@ -16,8 +16,8 @@ export class CoursesService {
 
   async create(createCourseDto: CreateCourseDto, adminId: string): Promise<Course> {
     const admin = await this.userRepository.findOne({ where: { id: adminId } });
-    if (!admin || (admin.role !== UserRole.ADMIN && admin.role !== UserRole.TA)) {
-      throw new ForbiddenException('Only admins and TAs can create courses');
+    if (!admin || admin.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Only admins can create courses');
     }
 
     const course = this.courseRepository.create({
@@ -29,14 +29,14 @@ export class CoursesService {
   }
 
   async findAll(userId?: string, userRole?: UserRole): Promise<Course[]> {
-    if (userRole === UserRole.STUDENT && userId) {
-      // Return courses where student is enrolled
-      return this.courseRepository
-        .createQueryBuilder('course')
-        .leftJoinAndSelect('course.enrolledUsers', 'user')
-        .where('user.id = :userId', { userId })
-        .getMany();
-    }
+    // if (userRole === UserRole.STUDENT && userId) {
+    //   // Return courses where student is enrolled
+    //   return this.courseRepository
+    //     .createQueryBuilder('course')
+    //     .leftJoinAndSelect('course.enrolledUsers', 'user')
+    //     .where('user.id = :userId', { userId })
+    //     .getMany();
+    // }
 
     // TAs and Admins see all courses
     return this.courseRepository.find({

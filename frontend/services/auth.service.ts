@@ -1,47 +1,54 @@
 import { User, UserRole, AuthResponse, LoginCredentials } from "@/types";
-
-// Mock users for different roles
-const mockUsers: Record<UserRole, User> = {
-  [UserRole.ADMIN]: {
-    id: "admin-1",
-    email: "admin@bytebattle.com",
-    name: "Admin User",
-    role: UserRole.ADMIN,
-    createdAt: new Date(),
-  },
-  [UserRole.TA]: {
-    id: "ta-1",
-    email: "ta@bytebattle.com",
-    name: "TA User",
-    role: UserRole.TA,
-    createdAt: new Date(),
-  },
-  [UserRole.STUDENT]: {
-    id: "student-1",
-    email: "student@bytebattle.com",
-    name: "Student User",
-    role: UserRole.STUDENT,
-    createdAt: new Date(),
-  },
-};
+import api from "@/lib/api";
 
 class AuthService {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      const response = await api.post<AuthResponse>("/auth/login", {
+        email: credentials.email,
+        password: credentials.password,
+        role: credentials.role, // Include role for loose authorization
+      });
 
-    // Mock login - accept any credentials, use role from dropdown
-    const role = credentials.role || UserRole.STUDENT;
-    const user = mockUsers[role];
-    const token = `mock-jwt-token-${user.id}-${Date.now()}`;
+      const { user, token } = response.data;
 
-    // Store in localStorage for mock persistence
-    if (typeof window !== "undefined") {
-      localStorage.setItem("auth_token", token);
-      localStorage.setItem("user", JSON.stringify(user));
+      // Store in localStorage
+      if (typeof window !== "undefined") {
+        localStorage.setItem("auth_token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+      }
+
+      return { user, token };
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Login failed. Please check your credentials."
+      );
     }
+  }
 
-    return { user, token };
+  async register(data: {
+    email: string;
+    password: string;
+    name: string;
+    role: UserRole;
+  }): Promise<AuthResponse> {
+    try {
+      const response = await api.post<AuthResponse>("/auth/register", data);
+
+      const { user, token } = response.data;
+
+      // Store in localStorage
+      if (typeof window !== "undefined") {
+        localStorage.setItem("auth_token", token);
+        localStorage.setItem("user", JSON.stringify(user));
+      }
+
+      return { user, token };
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Registration failed. Please try again."
+      );
+    }
   }
 
   async logout(): Promise<void> {

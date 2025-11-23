@@ -32,14 +32,14 @@ export class SessionsController {
 
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.TA)
+  @Roles(UserRole.TA)
   async create(@Body() createSessionDto: CreateSessionDto) {
     return this.sessionsService.create(createSessionDto);
   }
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.TA)
+  @Roles(UserRole.TA)
   async update(
     @Param('id') id: string,
     @Body() updateDto: Partial<CreateSessionDto>,
@@ -49,7 +49,7 @@ export class SessionsController {
 
   @Post(':id/publish')
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.TA)
+  @Roles(UserRole.TA)
   async publish(@Param('id') id: string) {
     return this.sessionsService.publish(id);
   }

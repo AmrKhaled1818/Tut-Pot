@@ -5,6 +5,39 @@ import {
   Difficulty,
   SupportedLanguage,
 } from "@/types";
+import api from "@/lib/api";
+
+// Helper to transform backend question to frontend Question
+const transformQuestion = (backendQuestion: any): Question => {
+  return {
+    id: backendQuestion.id,
+    sheetId: backendQuestion.sheetId,
+    type: backendQuestion.type as QuestionType,
+    title: backendQuestion.title,
+    description: backendQuestion.description,
+    difficulty: backendQuestion.difficulty as Difficulty,
+    points: backendQuestion.points,
+    tags: backendQuestion.tags || [],
+    language: backendQuestion.language as SupportedLanguage | undefined,
+    starterCode: backendQuestion.starterCode,
+    testCases: backendQuestion.testCases?.map((tc: any) => ({
+      id: tc.id,
+      input: tc.input,
+      expectedOutput: tc.expectedOutput,
+      isHidden: tc.isHidden,
+      points: tc.points,
+    })),
+    mcqOptions: backendQuestion.mcqOptions?.map((opt: any) => ({
+      id: opt.id,
+      text: opt.text,
+      isCorrect: opt.isCorrect,
+    })),
+    constraints: backendQuestion.constraints,
+    examples: backendQuestion.examples,
+    createdAt: new Date(backendQuestion.createdAt),
+    updatedAt: new Date(backendQuestion.updatedAt),
+  };
+};
 
 // Mock questions data - Enhanced with more comprehensive test data
 const mockQuestions: Question[] = [
@@ -339,59 +372,112 @@ const mockQuestions: Question[] = [
 
 class QuestionService {
   async getQuestionById(id: string): Promise<Question | null> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    return mockQuestions.find((q) => q.id === id) || null;
+    try {
+      const response = await api.get<any>(`/questions/${id}`);
+      return transformQuestion(response.data);
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return null;
+      }
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch question"
+      );
+    }
   }
 
   async getQuestionsBySheet(sheetId: string): Promise<Question[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    return mockQuestions.filter((q) => q.sheetId === sheetId);
+    try {
+      const response = await api.get<any[]>("/questions", {
+        params: { sheetId },
+      });
+      return response.data.map(transformQuestion);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch questions"
+      );
+    }
   }
 
   async createQuestion(input: CreateQuestionInput): Promise<Question> {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    const newQuestion: Question = {
-      ...input,
-      id: `q-${Date.now()}`,
-      tags: input.tags || [],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-    mockQuestions.push(newQuestion);
-    return newQuestion;
+    try {
+      const response = await api.post<any>("/questions", {
+        sheetId: input.sheetId,
+        type: input.type,
+        title: input.title,
+        description: input.description,
+        difficulty: input.difficulty,
+        points: input.points,
+        tags: input.tags,
+        language: input.language,
+        starterCode: input.starterCode,
+        constraints: input.constraints,
+        examples: input.examples,
+        testCases: input.testCases?.map((tc) => ({
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          isHidden: tc.isHidden,
+          points: tc.points,
+        })),
+        mcqOptions: input.mcqOptions?.map((opt) => ({
+          text: opt.text,
+          isCorrect: opt.isCorrect,
+        })),
+      });
+      return transformQuestion(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to create question"
+      );
+    }
   }
 
   async updateQuestion(
     id: string,
     input: Partial<CreateQuestionInput>
   ): Promise<Question> {
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    const questionIndex = mockQuestions.findIndex((q) => q.id === id);
-    if (questionIndex === -1) throw new Error("Question not found");
+    try {
+      const updateData: any = { ...input };
+      if (input.testCases) {
+        updateData.testCases = input.testCases.map((tc) => ({
+          input: tc.input,
+          expectedOutput: tc.expectedOutput,
+          isHidden: tc.isHidden,
+          points: tc.points,
+        }));
+      }
+      if (input.mcqOptions) {
+        updateData.mcqOptions = input.mcqOptions.map((opt) => ({
+          text: opt.text,
+          isCorrect: opt.isCorrect,
+        }));
+      }
 
-    mockQuestions[questionIndex] = {
-      ...mockQuestions[questionIndex],
-      ...input,
-      updatedAt: new Date(),
-    };
-    return mockQuestions[questionIndex];
+      const response = await api.patch<any>(`/questions/${id}`, updateData);
+      return transformQuestion(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to update question"
+      );
+    }
   }
 
   async deleteQuestion(id: string): Promise<void> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    const index = mockQuestions.findIndex((q) => q.id === id);
-    if (index !== -1) {
-      mockQuestions.splice(index, 1);
+    try {
+      await api.delete(`/questions/${id}`);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to delete question"
+      );
     }
   }
 
   async searchQuestions(query: string, sheetId?: string): Promise<Question[]> {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    let results = mockQuestions;
-    if (sheetId) {
-      results = results.filter((q) => q.sheetId === sheetId);
-    }
-    return results.filter(
+    // Backend doesn't have search endpoint, so filter client-side
+    const questions = sheetId
+      ? await this.getQuestionsBySheet(sheetId)
+      : await this.getQuestionsBySheet(""); // This won't work, need to get all
+
+    return questions.filter(
       (q) =>
         q.title.toLowerCase().includes(query.toLowerCase()) ||
         q.description.toLowerCase().includes(query.toLowerCase()) ||

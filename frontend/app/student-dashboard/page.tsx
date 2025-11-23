@@ -34,30 +34,66 @@ export default function StudentDashboard() {
   }, [user]);
 
   const loadDashboardData = async () => {
-    const sessions = await sessionService.getActiveSessionsForStudent(user!.id);
-    setActiveSessions(sessions);
+    try {
+      const sessions = await sessionService.getActiveSessionsForStudent(user!.id);
+      // Deduplicate sessions by ID to prevent duplicate key errors
+      const uniqueSessions = Array.from(
+        new Map(sessions.map((session) => [session.id, session])).values()
+      );
+      setActiveSessions(uniqueSessions);
 
-    const userStats = await gamificationService.getUserStats(user!.id);
-    setStats(userStats);
+      const userStats = await gamificationService.getUserStats(user!.id);
+      
+      // Provide default stats if userStats is null
+      const defaultStats = {
+        userId: user!.id,
+        xp: 0,
+        level: 1,
+        currentLevelXP: 0,
+        nextLevelXP: 250,
+        streak: 0,
+        longestStreak: 0,
+        totalSolved: 0,
+        badges: [],
+        rank: undefined,
+      };
+      
+      setStats(userStats || defaultStats);
 
-    const leaderboardData = await gamificationService.getLeaderboard();
-    setLeaderboard(leaderboardData.slice(0, 3));
+      const leaderboardData = await gamificationService.getLeaderboard();
+      setLeaderboard(leaderboardData.slice(0, 3));
 
-    // Mock performance data
-    setPerformanceData([
-      { day: "Mon", attempts: 12 },
-      { day: "Tue", attempts: 19 },
-      { day: "Wed", attempts: 15 },
-      { day: "Thu", attempts: 23 },
-      { day: "Fri", attempts: 18 },
-      { day: "Sat", attempts: 10 },
-      { day: "Sun", attempts: 14 },
-    ]);
+      // Mock performance data
+      setPerformanceData([
+        { day: "Mon", attempts: 12 },
+        { day: "Tue", attempts: 19 },
+        { day: "Wed", attempts: 15 },
+        { day: "Thu", attempts: 23 },
+        { day: "Fri", attempts: 18 },
+        { day: "Sat", attempts: 10 },
+        { day: "Sun", attempts: 14 },
+      ]);
 
-    setAccuracyData([
-      { name: "Correct", value: 75, color: "#00D68F" },
-      { name: "Incorrect", value: 25, color: "#FF5A79" },
-    ]);
+      setAccuracyData([
+        { name: "Correct", value: 75, color: "#00D68F" },
+        { name: "Incorrect", value: 25, color: "#FF5A79" },
+      ]);
+    } catch (error) {
+      console.error("Failed to load dashboard data:", error);
+      // Set default stats on error
+      setStats({
+        userId: user!.id,
+        xp: 0,
+        level: 1,
+        currentLevelXP: 0,
+        nextLevelXP: 250,
+        streak: 0,
+        longestStreak: 0,
+        totalSolved: 0,
+        badges: [],
+        rank: undefined,
+      });
+    }
   };
 
   if (!stats) {
@@ -139,7 +175,7 @@ export default function StudentDashboard() {
                 {activeSessions.length > 0 ? (
                   activeSessions.map((session, idx) => (
                     <motion.div
-                      key={session.id}
+                      key={`${session.id}-${idx}`}
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}
@@ -185,17 +221,23 @@ export default function StudentDashboard() {
                 <h2 className="text-2xl font-bold text-white mb-4">Badges</h2>
                 <GlassCard>
                   <div className="flex flex-wrap gap-4 justify-center">
-                    {stats.badges.map((badge: any) => (
-                      <Badge
-                        key={badge.id}
-                        id={badge.id}
-                        name={badge.name}
-                        rarity={badge.rarity}
-                        unlocked
-                        unlockedAt={badge.unlockedAt}
-                        size="md"
-                      />
-                    ))}
+                    {stats.badges && stats.badges.length > 0 ? (
+                      stats.badges.map((badge: any) => (
+                        <Badge
+                          key={badge.id}
+                          id={badge.id}
+                          name={badge.name}
+                          rarity={badge.rarity}
+                          unlocked
+                          unlockedAt={badge.unlockedAt}
+                          size="md"
+                        />
+                      ))
+                    ) : (
+                      <p className="text-gray-400 text-center py-4">
+                        No badges unlocked yet
+                      </p>
+                    )}
                   </div>
                 </GlassCard>
               </div>

@@ -32,7 +32,7 @@ export class CoursesController {
 
   @Post()
   @UseGuards(RolesGuard)
-  @Roles(UserRole.ADMIN, UserRole.TA)
+  @Roles(UserRole.ADMIN)
   async create(
     @Body() createCourseDto: CreateCourseDto,
     @CurrentUser() user: User,

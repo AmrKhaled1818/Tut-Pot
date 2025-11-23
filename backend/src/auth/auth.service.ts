@@ -73,19 +73,19 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // If role is provided in login, validate it matches user's role
-    if (loginDto.role && loginDto.role !== user.role) {
-      throw new UnauthorizedException('Role mismatch');
-    }
-
-    const token = this.generateToken(user);
+    // Loose authorization: allow role override during login for testing/demo purposes
+    // If role is provided, use it; otherwise use user's stored role
+    const effectiveRole = loginDto.role || user.role;
+    
+    // Create token with effective role (but keep user's actual role in database)
+    const token = this.generateToken({ ...user, role: effectiveRole });
 
     return {
       user: {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: user.role,
+        role: effectiveRole, // Return the effective role (may be overridden)
         avatar: user.avatar,
         createdAt: user.createdAt,
       },
