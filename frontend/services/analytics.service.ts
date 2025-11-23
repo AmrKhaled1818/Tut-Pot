@@ -90,59 +90,6 @@ class AnalyticsService {
     return [
       {
         questionId: "q-1",
-        totalAttempts: 45,
-        correctAttempts: 32,
-        accuracy: 71.1,
-        averageTime: 125.5,
-        averageScore: 8.5,
-        difficultyScore: 0.71,
-      },
-      {
-        questionId: "q-2",
-        totalAttempts: 48,
-        correctAttempts: 42,
-        accuracy: 87.5,
-        averageTime: 45.2,
-        averageScore: 4.8,
-        difficultyScore: 0.875,
-      },
-      {
-        questionId: "q-3",
-        totalAttempts: 40,
-        correctAttempts: 18,
-        accuracy: 45.0,
-        averageTime: 280.3,
-        averageScore: 7.2,
-        difficultyScore: 0.45,
-      },
-      {
-        questionId: "q-8",
-        totalAttempts: 38,
-        correctAttempts: 25,
-        accuracy: 65.8,
-        averageTime: 195.2,
-        averageScore: 13.2,
-        difficultyScore: 0.658,
-      },
-      {
-        questionId: "q-9",
-        totalAttempts: 50,
-        correctAttempts: 35,
-        accuracy: 70.0,
-        averageTime: 35.5,
-        averageScore: 4.2,
-        difficultyScore: 0.70,
-      },
-    ];
-  }
-
-  async getTimeToSolveData(
-    sessionId: string
-  ): Promise<TimeToSolveData[]> {
-    // Backend doesn't have this endpoint, return mock data
-    return [
-      {
-        questionId: "q-1",
         questionTitle: "Find Maximum Element",
         minTime: 45,
         maxTime: 320,

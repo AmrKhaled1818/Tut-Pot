@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole, QuestionType, Difficulty, SupportedLanguage } from "@/types";
@@ -28,7 +28,7 @@ interface ExampleInput {
   explanation?: string;
 }
 
-export default function CreateQuestionPage() {
+function CreateQuestionPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -558,6 +558,18 @@ export default function CreateQuestionPage() {
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function CreateQuestionPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-deep-navy flex items-center justify-center">
+        <div className="text-white text-xl">Loading...</div>
+      </div>
+    }>
+      <CreateQuestionPageContent />
+    </Suspense>
   );
 }
 

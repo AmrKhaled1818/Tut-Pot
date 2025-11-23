@@ -64,7 +64,7 @@ export const SheetCard: React.FC<SheetCardProps> = ({
       {showCloneButton && !isOwnSheet && sheet.isPublic && onClone && (
         <GradientButton
           onClick={(e) => {
-            e.stopPropagation();
+            e?.stopPropagation();
             onClone();
           }}
           variant="secondary"

@@ -21,6 +21,7 @@ export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
 
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -43,9 +44,13 @@ export default function LoginPage() {
           router.push("/ta-dashboard");
         }
       } else {
-        // Login existing user
-        await login(email, password, role);
-        if (role === UserRole.STUDENT) {
+        // Login existing user - backend determines role from account
+        // Use STUDENT as default, backend will return actual role
+        await login(email, password, UserRole.STUDENT);
+        // Get the actual user role from auth context after login
+        const currentUser = await authService.getCurrentUser();
+        const userRole = currentUser?.role || UserRole.STUDENT;
+        if (userRole === UserRole.STUDENT) {
           router.push("/student-dashboard");
         } else {
           // TA and ADMIN both go to ta-dashboard
@@ -173,20 +178,35 @@ export default function LoginPage() {
                   </p>
                 )}
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2">
-                  Role
-                </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="w-full px-4 py-3 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all"
-                >
-                  <option value={UserRole.STUDENT}>Student</option>
-                  <option value={UserRole.TA}>TA</option>
-                  <option value={UserRole.ADMIN}>Admin</option>
-                </select>
-              </div>
+              {isSignUp ? (
+                <div className="space-y-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
+                    Role <span className="text-purple-400">*</span>
+                  </label>
+                  <div className="relative group">
+                    <select
+                      value={role}
+                      onChange={(e) => setRole(e.target.value as UserRole)}
+                      className="w-full px-4 py-3 pr-12 rounded-lg bg-gradient-to-br from-white/10 to-white/5 border-2 border-white/20 text-white font-medium focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 transition-all duration-200 appearance-none cursor-pointer hover:from-white/15 hover:to-white/10 hover:border-purple-400/40 shadow-lg"
+                      style={{
+                        backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath fill='%23a78bfa' d='M10 14l-6-6h12z'/%3E%3C/svg%3E")`,
+                        backgroundRepeat: 'no-repeat',
+                        backgroundPosition: 'right 0.875rem center',
+                        backgroundSize: '1.25rem'
+                      }}
+                    >
+                      <option value={UserRole.STUDENT} className="bg-deep-navy text-white py-2">Student</option>
+                      <option value={UserRole.TA} className="bg-deep-navy text-white py-2">TA (Teaching Assistant)</option>
+                      <option value={UserRole.ADMIN} className="bg-deep-navy text-white py-2">Admin</option>
+                    </select>
+                    <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-purple-500/0 to-purple-500/0 group-hover:from-purple-500/10 group-hover:to-purple-500/5 pointer-events-none transition-all duration-200" />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-400 flex items-center gap-1">
+                    <span className="w-1 h-1 rounded-full bg-purple-400"></span>
+                    Select your role in the platform
+                  </p>
+                </div>
+              ) : null}
               <GradientButton
                 type="submit"
                 className="w-full"

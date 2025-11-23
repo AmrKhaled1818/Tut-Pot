@@ -98,14 +98,61 @@ export class QuestionsService {
     id: string,
     updateDto: Partial<CreateQuestionDto>,
   ): Promise<Question> {
-    const question = await this.questionRepository.findOne({ where: { id } });
+    const question = await this.questionRepository.findOne({
+      where: { id },
+      relations: ['testCases', 'mcqOptions'],
+    });
 
     if (!question) {
       throw new NotFoundException(`Question with ID ${id} not found`);
     }
 
-    Object.assign(question, updateDto);
-    return this.questionRepository.save(question);
+    // Update basic question fields
+    const { testCases, mcqOptions, ...basicFields } = updateDto;
+    Object.assign(question, basicFields);
+
+    // Handle test cases update
+    if (testCases !== undefined) {
+      // Delete existing test cases
+      if (question.testCases && question.testCases.length > 0) {
+        await this.testCaseRepository.remove(question.testCases);
+      }
+      // Create new test cases
+      if (testCases.length > 0) {
+        const newTestCases = testCases.map((tc) =>
+          this.testCaseRepository.create({
+            questionId: question.id,
+            input: tc.input,
+            expectedOutput: tc.expectedOutput,
+            isHidden: tc.isHidden ?? false,
+            points: tc.points,
+          }),
+        );
+        await this.testCaseRepository.save(newTestCases);
+      }
+    }
+
+    // Handle MCQ options update
+    if (mcqOptions !== undefined) {
+      // Delete existing MCQ options
+      if (question.mcqOptions && question.mcqOptions.length > 0) {
+        await this.mcqOptionRepository.remove(question.mcqOptions);
+      }
+      // Create new MCQ options
+      if (mcqOptions.length > 0) {
+        const newMcqOptions = mcqOptions.map((opt) =>
+          this.mcqOptionRepository.create({
+            questionId: question.id,
+            text: opt.text,
+            isCorrect: opt.isCorrect ?? false,
+          }),
+        );
+        await this.mcqOptionRepository.save(newMcqOptions);
+      }
+    }
+
+    const savedQuestion = await this.questionRepository.save(question);
+    return this.findOne(savedQuestion.id);
   }
 
   async delete(id: string): Promise<void> {

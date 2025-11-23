@@ -5,10 +5,12 @@ import { useParams, useRouter } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { courseService } from "@/services/course.service";
 import { sessionService } from "@/services/session.service";
+import { sheetService } from "@/services/sheet.service";
 import { useAuth } from "@/lib/auth-context";
 import { UserRole } from "@/types";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { SessionCard } from "@/components/ui/SessionCard";
+import { SheetCard } from "@/components/ui/SheetCard";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { motion } from "framer-motion";
 import Link from "next/link";
@@ -19,7 +21,10 @@ export default function CourseDetailPage() {
   const { user } = useAuth();
   const [course, setCourse] = useState<any>(null);
   const [sessions, setSessions] = useState<any[]>([]);
+  const [mySheets, setMySheets] = useState<any[]>([]);
+  const [publicSheets, setPublicSheets] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<"sessions" | "sheets" | "performance">("sessions");
+  const [sheetsTab, setSheetsTab] = useState<"my-sheets" | "public-sheets">("my-sheets");
   const [loading, setLoading] = useState(true);
 
   const courseId = params.id as string;
@@ -43,10 +48,67 @@ export default function CourseDetailPage() {
         new Map(sessionsData.map((session) => [session.id, session])).values()
       );
       setSessions(uniqueSessions);
+
+      // Load sheets if user is TA
+      if (user && isTA) {
+        await loadSheets();
+      }
     } catch (error) {
       console.error("Failed to load course:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadSheets = async () => {
+    if (!user) return;
+    try {
+      const [mySheetsData, publicSheetsData] = await Promise.all([
+        sheetService.getMySheets(courseId, user.id),
+        sheetService.getPublicSheets(courseId, user.id),
+      ]);
+      setMySheets(mySheetsData);
+      setPublicSheets(publicSheetsData);
+    } catch (error) {
+      console.error("Failed to load sheets:", error);
+    }
+  };
+
+  const handleDeleteSession = async (sessionId: string) => {
+    if (!confirm("Are you sure you want to delete this session? This action cannot be undone.")) {
+      return;
+    }
+    try {
+      await sessionService.deleteSession(sessionId);
+      loadCourseData(); // Reload sessions after deletion
+    } catch (error: any) {
+      alert(error.message || "Failed to delete session. Please try again.");
+      console.error("Failed to delete session:", error);
+    }
+  };
+
+  const handleDeleteSheet = async (sheetId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!user) return;
+    if (!confirm("Are you sure you want to delete this sheet? This action cannot be undone.")) {
+      return;
+    }
+    try {
+      await sheetService.deleteSheet(sheetId);
+      loadSheets(); // Reload sheets after deletion
+    } catch (error: any) {
+      alert(error.message || "Failed to delete sheet. Please try again.");
+      console.error("Failed to delete sheet:", error);
+    }
+  };
+
+  const handleCloneSheet = async (sheetId: string) => {
+    if (!user) return;
+    try {
+      const clonedSheet = await sheetService.cloneSheet(sheetId, user.id);
+      router.push(`/sheets/${clonedSheet.id}`);
+    } catch (error) {
+      console.error("Failed to clone sheet:", error);
     }
   };
 
@@ -129,16 +191,31 @@ export default function CourseDetailPage() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}
+                      className="relative group"
                     >
                       <SessionCard
                         session={session}
                         onClick={() => {
-                          if (user?.role === UserRole.STUDENT) {
-                            router.push(`/sessions/${session.id}`);
-                          }
+                          router.push(`/sessions/${session.id}`);
                         }}
                         showActions={user?.role === UserRole.STUDENT}
                       />
+                      {isTA && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteSession(session.id);
+                          }}
+                          className="absolute top-2 right-2 p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                          title="Delete session"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <line x1="10" y1="11" x2="10" y2="17" />
+                            <line x1="14" y1="11" x2="14" y2="17" />
+                          </svg>
+                        </button>
+                      )}
                     </motion.div>
                   ))
                 ) : (
@@ -154,16 +231,104 @@ export default function CourseDetailPage() {
 
           {activeTab === "sheets" && isTA && (
             <div className="space-y-4">
-              <Link href={`/courses/${courseId}/sheets`}>
-                <GradientButton className="mb-4">
-                  Manage Sheets
+              <div className="flex items-center justify-between">
+                <GradientButton onClick={() => router.push(`/sheets/new?courseId=${courseId}`)}>
+                  Create Sheet
                 </GradientButton>
-              </Link>
-              <GlassCard>
-                <p className="text-gray-400 text-center py-8">
-                  Sheet management coming soon
-                </p>
-              </GlassCard>
+              </div>
+
+              {/* Sheets Tabs */}
+              <div className="flex gap-4 border-b border-white/10">
+                <button
+                  onClick={() => setSheetsTab("my-sheets")}
+                  className={`px-4 py-2 font-semibold transition-colors ${
+                    sheetsTab === "my-sheets"
+                      ? "text-purple-300 border-b-2 border-purple-500"
+                      : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  My Sheets ({mySheets.length})
+                </button>
+                <button
+                  onClick={() => setSheetsTab("public-sheets")}
+                  className={`px-4 py-2 font-semibold transition-colors ${
+                    sheetsTab === "public-sheets"
+                      ? "text-purple-300 border-b-2 border-purple-500"
+                      : "text-gray-400 hover:text-white"
+                  }`}
+                >
+                  Public Sheets ({publicSheets.length})
+                </button>
+              </div>
+
+              {/* Sheets Content */}
+              {sheetsTab === "my-sheets" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {mySheets.length > 0 ? (
+                    mySheets.map((sheet, idx) => (
+                      <motion.div
+                        key={sheet.id}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: idx * 0.1 }}
+                        className="relative group"
+                      >
+                        <SheetCard
+                          sheet={sheet}
+                          onClick={() => router.push(`/sheets/${sheet.id}`)}
+                          isOwnSheet
+                        />
+                        <button
+                          onClick={(e) => handleDeleteSheet(sheet.id, e)}
+                          className="absolute top-2 right-2 p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                          title="Delete sheet"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                            <line x1="10" y1="11" x2="10" y2="17" />
+                            <line x1="14" y1="11" x2="14" y2="17" />
+                          </svg>
+                        </button>
+                      </motion.div>
+                    ))
+                  ) : (
+                    <GlassCard className="col-span-full">
+                      <p className="text-gray-400 text-center py-8">
+                        No sheets created yet. Create your first sheet!
+                      </p>
+                    </GlassCard>
+                  )}
+                </div>
+              )}
+
+              {sheetsTab === "public-sheets" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {publicSheets.length > 0 ? (
+                    publicSheets.map((sheet, idx) => (
+                      <motion.div
+                        key={sheet.id}
+                        initial={{ opacity: 0, scale: 0.9 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: idx * 0.1 }}
+                      >
+                        <SheetCard
+                          sheet={sheet}
+                          onClick={() => router.push(`/sheets/${sheet.id}`)}
+                          onClone={() => handleCloneSheet(sheet.id)}
+                          showCloneButton
+                          isOwnSheet={false}
+                        />
+                      </motion.div>
+                    ))
+                  ) : (
+                    <GlassCard className="col-span-full">
+                      <p className="text-gray-400 text-center py-8">
+                        No public sheets available from other TAs
+                      </p>
+                    </GlassCard>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

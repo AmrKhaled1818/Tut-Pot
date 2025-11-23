@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 
 interface GradientButtonProps {
   children: React.ReactNode;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void;
   className?: string;
   disabled?: boolean;
   variant?: "primary" | "secondary";

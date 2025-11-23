@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
-import { UserRole } from "@/types";
+import { UserRole, Question, Difficulty } from "@/types";
 import { questionService } from "@/services/question.service";
 import { submissionService } from "@/services/submission.service";
 import { gamificationService } from "@/services/gamification.service";
@@ -27,7 +27,7 @@ export default function QuestionSolvingPage() {
   const sessionId = params.id as string;
   const questionId = params.qid as string;
 
-  const [question, setQuestion] = useState<any>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
   const [code, setCode] = useState("");
   const [language, setLanguage] = useState("python");
   const [output, setOutput] = useState<any>(null);
@@ -161,10 +161,10 @@ export default function QuestionSolvingPage() {
     );
   }
 
-  const difficultyColors = {
-    EASY: "bg-success-green",
-    MEDIUM: "bg-warning-yellow",
-    HARD: "bg-fail-red",
+  const difficultyColors: Record<Difficulty, string> = {
+    [Difficulty.EASY]: "bg-success-green",
+    [Difficulty.MEDIUM]: "bg-warning-yellow",
+    [Difficulty.HARD]: "bg-fail-red",
   };
 
   return (
@@ -183,7 +183,7 @@ export default function QuestionSolvingPage() {
                     </h1>
                     <div className="flex items-center gap-3">
                       <span
-                        className={`px-2 py-1 rounded-full text-xs font-semibold ${difficultyColors[question.difficulty]}`}
+                        className={`px-2 py-1 rounded-full text-xs font-semibold ${difficultyColors[question.difficulty] || difficultyColors[Difficulty.EASY]}`}
                       >
                         {question.difficulty}
                       </span>

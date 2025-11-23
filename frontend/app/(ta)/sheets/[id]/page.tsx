@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import React, { useEffect, useState, Suspense } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole } from "@/types";
 import { sheetService } from "@/services/sheet.service";
@@ -12,9 +12,10 @@ import { QuestionCard } from "@/components/ui/QuestionCard";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { motion } from "framer-motion";
 
-export default function SheetDetailPage() {
+function SheetDetailPageContent() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [sheet, setSheet] = useState<any>(null);
   const [questions, setQuestions] = useState<any[]>([]);
@@ -25,6 +26,7 @@ export default function SheetDetailPage() {
   const [loading, setLoading] = useState(true);
 
   const sheetId = params.id as string;
+  const sessionId = searchParams.get("sessionId");
 
   useEffect(() => {
     if (sheetId) {
@@ -78,7 +80,7 @@ export default function SheetDetailPage() {
 
   if (loading || !sheet) {
     return (
-      <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
+      <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.TA, UserRole.ADMIN]}>
         <div className="min-h-screen flex items-center justify-center">
           <div className="text-white text-xl">Loading...</div>
         </div>
@@ -90,7 +92,7 @@ export default function SheetDetailPage() {
   const canEdit = user?.role === UserRole.TA || user?.role === UserRole.ADMIN;
 
   return (
-    <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
+    <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.TA, UserRole.ADMIN]}>
       <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-6">
           {/* Header */}
@@ -197,6 +199,11 @@ export default function SheetDetailPage() {
                     <QuestionCard
                       question={question}
                       showActions={canEdit}
+                      onClick={
+                        !canEdit && sessionId && user?.role === UserRole.STUDENT
+                          ? () => router.push(`/sessions/${sessionId}/questions/${question.id}`)
+                          : undefined
+                      }
                       onEdit={() => router.push(`/questions/${question.id}/edit`)}
                       onDelete={async () => {
                         if (confirm("Are you sure you want to delete this question?")) {
@@ -219,6 +226,20 @@ export default function SheetDetailPage() {
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function SheetDetailPage() {
+  return (
+    <Suspense fallback={
+      <ProtectedRoute allowedRoles={[UserRole.STUDENT, UserRole.TA, UserRole.ADMIN]}>
+        <div className="min-h-screen flex items-center justify-center">
+          <div className="text-white text-xl">Loading...</div>
+        </div>
+      </ProtectedRoute>
+    }>
+      <SheetDetailPageContent />
+    </Suspense>
   );
 }
 

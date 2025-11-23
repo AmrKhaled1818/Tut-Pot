@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole } from "@/types";
@@ -10,7 +10,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { motion } from "framer-motion";
 
-export default function CreateSheetPage() {
+function CreateSheetPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -162,6 +162,18 @@ export default function CreateSheetPage() {
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function CreateSheetPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-deep-navy flex items-center justify-center">
+        <div className="text-white text-xl">Loading...</div>
+      </div>
+    }>
+      <CreateSheetPageContent />
+    </Suspense>
   );
 }
 
