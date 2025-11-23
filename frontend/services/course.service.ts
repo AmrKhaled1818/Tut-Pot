@@ -69,7 +69,7 @@ class CourseService {
     return this.getAllCourses();
   }
 
-  async createCourse(course: Omit<Course, "id" | "createdAt" | "updatedAt">): Promise<Course> {
+  async createCourse(course: Omit<Course, "id" | "adminId" | "createdAt" | "updatedAt">): Promise<Course> {
     try {
       const response = await api.post<any>("/courses", {
         name: course.name,
@@ -90,6 +90,16 @@ class CourseService {
     } catch (error: any) {
       throw new Error(
         error.response?.data?.message || "Failed to create course"
+      );
+    }
+  }
+
+  async deleteCourse(id: string): Promise<void> {
+    try {
+      await api.delete(`/courses/${id}`);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to delete course"
       );
     }
   }

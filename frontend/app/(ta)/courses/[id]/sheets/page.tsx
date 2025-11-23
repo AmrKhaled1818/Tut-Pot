@@ -54,6 +54,21 @@ export default function SheetsPage() {
     }
   };
 
+  const handleDeleteSheet = async (sheetId: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (!user) return;
+    if (!confirm("Are you sure you want to delete this sheet? This action cannot be undone.")) {
+      return;
+    }
+    try {
+      await sheetService.deleteSheet(sheetId);
+      loadSheets(); // Reload sheets after deletion
+    } catch (error: any) {
+      alert(error.message || "Failed to delete sheet. Please try again.");
+      console.error("Failed to delete sheet:", error);
+    }
+  };
+
   const handleCreateSheet = () => {
     router.push(`/sheets/new?courseId=${courseId}`);
   };
@@ -120,12 +135,24 @@ export default function SheetsPage() {
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: idx * 0.1 }}
+                    className="relative group"
                   >
                     <SheetCard
                       sheet={sheet}
                       onClick={() => router.push(`/sheets/${sheet.id}`)}
                       isOwnSheet
                     />
+                    <button
+                      onClick={(e) => handleDeleteSheet(sheet.id, e)}
+                      className="absolute top-2 right-2 p-2 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/50 text-red-400 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                      title="Delete sheet"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        <line x1="10" y1="11" x2="10" y2="17" />
+                        <line x1="14" y1="11" x2="14" y2="17" />
+                      </svg>
+                    </button>
                   </motion.div>
                 ))
               ) : (

@@ -71,5 +71,19 @@ export class CoursesService {
       .where('user.id = :studentId', { studentId })
       .getMany();
   }
+
+  async delete(id: string, userId: string): Promise<void> {
+    const course = await this.courseRepository.findOne({ where: { id } });
+    if (!course) {
+      throw new NotFoundException(`Course with ID ${id} not found`);
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user || user.role !== UserRole.ADMIN) {
+      throw new ForbiddenException('Only admins can delete courses');
+    }
+
+    await this.courseRepository.remove(course);
+  }
 }
 

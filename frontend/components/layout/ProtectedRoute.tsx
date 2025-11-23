@@ -26,7 +26,12 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         user &&
         !allowedRoles.includes(user.role)
       ) {
-        router.push("/dashboard");
+        // Redirect to appropriate dashboard based on user role
+        if (user.role === UserRole.TA || user.role === UserRole.ADMIN) {
+          router.push("/ta-dashboard");
+        } else {
+          router.push("/student-dashboard");
+        }
       }
     }
   }, [isAuthenticated, loading, user, allowedRoles, router]);

@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   Param,
   UseGuards,
@@ -38,6 +39,14 @@ export class CoursesController {
     @CurrentUser() user: User,
   ) {
     return this.coursesService.create(createCourseDto, user.id);
+  }
+
+  @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async delete(@Param('id') id: string, @CurrentUser() user: User) {
+    await this.coursesService.delete(id, user.id);
+    return { message: 'Course deleted successfully' };
   }
 }
 
