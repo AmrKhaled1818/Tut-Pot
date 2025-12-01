@@ -63,21 +63,21 @@ export default function StudentDashboard() {
       const leaderboardData = await gamificationService.getLeaderboard();
       setLeaderboard(leaderboardData.slice(0, 3));
 
-      // Mock performance data
-      setPerformanceData([
-        { day: "Mon", attempts: 12 },
-        { day: "Tue", attempts: 19 },
-        { day: "Wed", attempts: 15 },
-        { day: "Thu", attempts: 23 },
-        { day: "Fri", attempts: 18 },
-        { day: "Sat", attempts: 10 },
-        { day: "Sun", attempts: 14 },
-      ]);
+    // Performance data - empty for now (backend doesn't have these endpoints)
+    setPerformanceData([
+      { day: "Mon", attempts: 0 },
+      { day: "Tue", attempts: 0 },
+      { day: "Wed", attempts: 0 },
+      { day: "Thu", attempts: 0 },
+      { day: "Fri", attempts: 0 },
+      { day: "Sat", attempts: 0 },
+      { day: "Sun", attempts: 0 },
+    ]);
 
-      setAccuracyData([
-        { name: "Correct", value: 75, color: "#00D68F" },
-        { name: "Incorrect", value: 25, color: "#FF5A79" },
-      ]);
+    setAccuracyData([
+      { name: "Correct", value: 0, color: "#00D68F" },
+      { name: "Incorrect", value: 0, color: "#FF5A79" },
+    ]);
     } catch (error) {
       console.error("Failed to load dashboard data:", error);
       // Set default stats on error

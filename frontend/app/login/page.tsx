@@ -44,9 +44,8 @@ export default function LoginPage() {
           router.push("/ta-dashboard");
         }
       } else {
-        // Login existing user - backend determines role from account
-        // Use STUDENT as default, backend will return actual role
-        await login(email, password, UserRole.STUDENT);
+        // Login existing user - don't send role, backend will use user's actual role from database
+        await login(email, password);
         // Get the actual user role from auth context after login
         const currentUser = await authService.getCurrentUser();
         const userRole = currentUser?.role || UserRole.STUDENT;

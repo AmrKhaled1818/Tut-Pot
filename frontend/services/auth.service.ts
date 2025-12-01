@@ -4,11 +4,16 @@ import api from "@/lib/api";
 class AuthService {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
     try {
-      const response = await api.post<AuthResponse>("/auth/login", {
+      const payload: any = {
         email: credentials.email,
         password: credentials.password,
-        role: credentials.role, // Include role for loose authorization
-      });
+      };
+      // Only include role if provided (for loose authorization during testing)
+      // If not provided, backend will use user's actual role from database
+      if (credentials.role) {
+        payload.role = credentials.role;
+      }
+      const response = await api.post<AuthResponse>("/auth/login", payload);
 
       const { user, token } = response.data;
 

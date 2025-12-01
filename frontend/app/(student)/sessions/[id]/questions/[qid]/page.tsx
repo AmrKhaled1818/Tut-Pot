@@ -62,24 +62,14 @@ export default function QuestionSolvingPage() {
 
     try {
       // Simulate code execution
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Mock output for demonstration
+      // Backend doesn't have code execution endpoint yet
+      // For now, just show a message that code execution is not available
       setOutput({
-        status: "RUNNING",
-        testResults: question.testCases
-          ?.filter((tc: any) => !tc.isHidden)
-          .map((tc: any, idx: number) => ({
-            testCaseId: tc.id,
-            passed: Math.random() > 0.3,
-            input: tc.input,
-            expectedOutput: tc.expectedOutput,
-            actualOutput: Math.random() > 0.3 ? tc.expectedOutput : "Wrong output",
-            executionTime: 0.01 + Math.random() * 0.05,
-            memoryUsed: 256 + Math.random() * 512,
-          })) || [],
-        executionTime: 0.05,
-        memoryUsed: 1024,
+        status: "ERROR",
+        testResults: [],
+        executionTime: 0,
+        memoryUsed: 0,
+        error: "Code execution is not available. Please submit your code to test it.",
       });
     } catch (error) {
       console.error("Failed to run code:", error);
