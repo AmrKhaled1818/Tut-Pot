@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -19,6 +21,9 @@ export class QuestionsService {
   ) {}
 
   async create(createQuestionDto: CreateQuestionDto): Promise<Question> {
+    // Validate and sanitize tags
+    const sanitizedTags = this.sanitizeTags(createQuestionDto.tags || []);
+
     const question = this.questionRepository.create({
       sheetId: createQuestionDto.sheetId,
       type: createQuestionDto.type,
@@ -26,7 +31,7 @@ export class QuestionsService {
       description: createQuestionDto.description,
       difficulty: createQuestionDto.difficulty,
       points: createQuestionDto.points,
-      tags: createQuestionDto.tags || [],
+      tags: sanitizedTags,
       language: createQuestionDto.language,
       starterCode: createQuestionDto.starterCode,
       constraints: createQuestionDto.constraints,
@@ -50,7 +55,10 @@ export class QuestionsService {
     }
 
     // Create MCQ options if provided
-    if (createQuestionDto.mcqOptions && createQuestionDto.mcqOptions.length > 0) {
+    if (
+      createQuestionDto.mcqOptions &&
+      createQuestionDto.mcqOptions.length > 0
+    ) {
       const mcqOptions = createQuestionDto.mcqOptions.map((opt) =>
         this.mcqOptionRepository.create({
           questionId: savedQuestion.id,
@@ -65,7 +73,8 @@ export class QuestionsService {
   }
 
   async findAll(sheetId?: string): Promise<Question[]> {
-    const query = this.questionRepository.createQueryBuilder('question')
+    const query = this.questionRepository
+      .createQueryBuilder('question')
       .leftJoinAndSelect('question.testCases', 'testCase')
       .leftJoinAndSelect('question.mcqOptions', 'mcqOption');
 
@@ -107,9 +116,11 @@ export class QuestionsService {
       throw new NotFoundException(`Question with ID ${id} not found`);
     }
 
-    // Update basic question fields
-    const { testCases, mcqOptions, ...basicFields } = updateDto;
-    Object.assign(question, basicFields);
+    // Extract fields
+    const { testCases, mcqOptions, tags, ...basicFields } = updateDto;
+
+    // Sanitize tags if provided
+    const sanitizedTags = tags ? this.sanitizeTags(tags) : undefined;
 
     // Handle test cases update
     if (testCases !== undefined) {
@@ -151,8 +162,17 @@ export class QuestionsService {
       }
     }
 
-    const savedQuestion = await this.questionRepository.save(question);
-    return this.findOne(savedQuestion.id);
+    // Update basic question fields using update() instead of save()
+    // to avoid triggering updates on tracked relationships
+    if (Object.keys(basicFields).length > 0 || sanitizedTags !== undefined) {
+      const updateData: any = { ...basicFields };
+      if (sanitizedTags !== undefined) {
+        updateData.tags = sanitizedTags;
+      }
+      await this.questionRepository.update(id, updateData);
+    }
+
+    return this.findOne(id);
   }
 
   async delete(id: string): Promise<void> {
@@ -161,5 +181,21 @@ export class QuestionsService {
       throw new NotFoundException(`Question with ID ${id} not found`);
     }
   }
-}
 
+  /**
+   * Sanitize tags by removing empty strings, trimming whitespace, and removing duplicates
+   */
+  private sanitizeTags(tags: string[]): string[] {
+    if (!tags || tags.length === 0) {
+      return [];
+    }
+
+    // Filter out empty/whitespace-only tags, trim, and remove duplicates
+    const sanitized = tags
+      .map((tag) => tag.trim())
+      .filter((tag) => tag.length > 0);
+
+    // Remove duplicates using Set
+    return [...new Set(sanitized)];
+  }
+}

@@ -1,4 +1,10 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+/* eslint-disable @typescript-eslint/no-unused-vars */
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Course } from './entities/course.entity';
@@ -14,10 +20,22 @@ export class CoursesService {
     private userRepository: Repository<User>,
   ) {}
 
-  async create(createCourseDto: CreateCourseDto, adminId: string): Promise<Course> {
+  async create(
+    createCourseDto: CreateCourseDto,
+    adminId: string,
+  ): Promise<Course> {
     const admin = await this.userRepository.findOne({ where: { id: adminId } });
     if (!admin || admin.role !== UserRole.ADMIN) {
       throw new ForbiddenException('Only admins can create courses');
+    }
+
+    // Check for duplicate course code
+    const existingCourse = await this.courseRepository.findOne({
+      where: { code: createCourseDto.code },
+    });
+
+    if (existingCourse) {
+      throw new ConflictException('Course with this code already exists');
     }
 
     const course = this.courseRepository.create({
@@ -34,6 +52,7 @@ export class CoursesService {
     //   return this.courseRepository
     //     .createQueryBuilder('course')
     //     .leftJoinAndSelect('course.enrolledUsers', 'user')
+    //     .leftJoinAndSelect('course.admin', 'admin')
     //     .where('user.id = :userId', { userId })
     //     .getMany();
     // }
@@ -73,7 +92,11 @@ export class CoursesService {
   }
 
   async delete(id: string, userId: string): Promise<void> {
-    const course = await this.courseRepository.findOne({ where: { id } });
+    // Load course with relationships to enable cascade delete
+    const course = await this.courseRepository.findOne({
+      where: { id },
+      relations: ['sheets', 'sessions'],
+    });
     if (!course) {
       throw new NotFoundException(`Course with ID ${id} not found`);
     }
@@ -86,4 +109,3 @@ export class CoursesService {
     await this.courseRepository.remove(course);
   }
 }
-

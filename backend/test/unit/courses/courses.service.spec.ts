@@ -207,10 +207,8 @@ describe('CoursesService', () => {
      * 
      * Test: Create course with existing code
      * Expected: throws ConflictException with 'Course with this code already exists'
-     * 
-     * TODO: Enable once duplicate detection is implemented in CoursesService.create()
      */
-    it.skip('TC-COURSE-02: should throw ConflictException when course code already exists', async () => {
+    it('TC-COURSE-02: should throw ConflictException when course code already exists', async () => {
       // Arrange
       userRepository.findOne!.mockResolvedValue(adminUser);
       // Mock findOne to return existing course with same code

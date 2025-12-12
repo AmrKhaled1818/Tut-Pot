@@ -2,6 +2,8 @@ import {
   Controller,
   Get,
   Post,
+  Put,
+  Delete,
   Body,
   Param,
   Query,
@@ -44,6 +46,23 @@ export class SheetsController {
     @Body() cloneDto: { title?: string },
   ) {
     return this.sheetsService.clone(id, cloneDto.title);
+  }
+
+  @Put(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.TA)
+  async update(
+    @Param('id') id: string,
+    @Body() updateSheetDto: Partial<CreateSheetDto>,
+  ) {
+    return this.sheetsService.update(id, updateSheetDto);
+  }
+
+  @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.TA)
+  async delete(@Param('id') id: string) {
+    return this.sheetsService.delete(id);
   }
 }
 

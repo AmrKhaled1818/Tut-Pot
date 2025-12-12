@@ -33,7 +33,7 @@ export class Sheet {
   @Column({ default: false })
   isPublic: boolean;
 
-  @OneToMany(() => Question, (question) => question.sheet)
+  @OneToMany(() => Question, (question) => question.sheet, { cascade: true })
   questions: Question[];
 
   @ManyToMany(() => Session, (session) => session.sheets)
