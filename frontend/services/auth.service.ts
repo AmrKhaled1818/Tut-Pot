@@ -25,9 +25,31 @@ class AuthService {
 
       return { user, token };
     } catch (error: any) {
+      // Enhanced error logging for debugging
+      console.error("Login error details:", {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        url: error.config?.url,
+        baseURL: error.config?.baseURL,
+      });
+
+      // Check for network errors
+      if (!error.response) {
       throw new Error(
-        error.response?.data?.message || "Login failed. Please check your credentials."
-      );
+          "Unable to connect to the server. Please check if the backend is running."
+        );
+      }
+
+      // Extract error message from response
+      const errorMessage =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        "Login failed. Please check your credentials.";
+
+      throw new Error(errorMessage);
     }
   }
 

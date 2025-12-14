@@ -42,6 +42,12 @@ export class SessionsService {
 
     const status = this.calculateStatus(opensAt, closesAt);
 
+    // Auto-generate OTP/passcode if not provided (6-digit code)
+    let passcode = createSessionDto.passcode;
+    if (!passcode) {
+      passcode = Math.floor(100000 + Math.random() * 900000).toString();
+    }
+
     const session = this.sessionRepository.create({
       title: createSessionDto.title,
       description: createSessionDto.description,
@@ -51,7 +57,7 @@ export class SessionsService {
       timeLimitMinutes: createSessionDto.timeLimitMinutes,
       maxAttempts: createSessionDto.maxAttempts,
       maxParticipants: createSessionDto.maxParticipants,
-      passcode: createSessionDto.passcode,
+      passcode,
       xpReward: createSessionDto.xpReward || 0,
       rules: createSessionDto.rules,
       status,
@@ -142,6 +148,26 @@ export class SessionsService {
     session.status = status;
 
     return this.sessionRepository.save(session);
+  }
+
+  async joinSession(id: string, passcode: string): Promise<Session> {
+    const session = await this.findOne(id);
+
+    if (!session.passcode) {
+      throw new ForbiddenException('Session does not require a passcode');
+    }
+
+    if (session.passcode !== passcode) {
+      throw new ForbiddenException('Invalid passcode');
+    }
+
+    // Check if session is active or upcoming
+    const status = this.calculateStatus(session.opensAt, session.closesAt);
+    if (status === SessionStatus.CLOSED) {
+      throw new ForbiddenException('Session is closed');
+    }
+
+    return session;
   }
 }
 

@@ -57,8 +57,13 @@ export default function LoginPage() {
         }
       }
     } catch (error: any) {
-      setError(error.message || "An error occurred. Please try again.");
-      console.error(isSignUp ? "Registration failed:" : "Login failed:", error);
+      const errorMessage = error.message || "An error occurred. Please try again.";
+      setError(errorMessage);
+      console.error(isSignUp ? "Registration failed:" : "Login failed:", {
+        message: errorMessage,
+        error: error,
+        email: email, // Log email for debugging (not password)
+      });
     } finally {
       setLoading(false);
     }

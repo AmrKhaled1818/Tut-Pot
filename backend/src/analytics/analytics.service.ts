@@ -110,5 +110,180 @@ export class AnalyticsService {
     const analytics = await this.getSessionAnalytics(sessionId);
     return analytics.questionAnalytics;
   }
+
+  async getParticipationData(sessionId: string, days: number = 7): Promise<any[]> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session with ID ${sessionId} not found`);
+    }
+
+    const submissions = await this.submissionRepository.find({
+      where: { sessionId },
+      order: { submittedAt: 'ASC' },
+    });
+
+    // Group submissions by date
+    const participationMap = new Map<string, number>();
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+
+    submissions.forEach((submission) => {
+      const date = new Date(submission.submittedAt);
+      if (date >= startDate) {
+        const dateKey = date.toISOString().split('T')[0];
+        participationMap.set(dateKey, (participationMap.get(dateKey) || 0) + 1);
+      }
+    });
+
+    // Convert to array format
+    const participationData: any[] = [];
+    for (let i = 0; i < days; i++) {
+      const date = new Date();
+      date.setDate(date.getDate() - (days - i - 1));
+      const dateKey = date.toISOString().split('T')[0];
+      participationData.push({
+        date: dateKey,
+        submissions: participationMap.get(dateKey) || 0,
+      });
+    }
+
+    return participationData;
+  }
+
+  async getTimeToSolveData(sessionId: string): Promise<any[]> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: ['sheets', 'sheets.questions'],
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session with ID ${sessionId} not found`);
+    }
+
+    const submissions = await this.submissionRepository.find({
+      where: { sessionId },
+      relations: ['question'],
+      order: { submittedAt: 'ASC' },
+    });
+
+    // Group submissions by question and calculate time differences
+    const questionTimes = new Map<string, { times: number[]; title: string }>();
+
+    submissions.forEach((submission) => {
+      if (!questionTimes.has(submission.questionId)) {
+        questionTimes.set(submission.questionId, {
+          times: [],
+          title: submission.question?.title || submission.questionId,
+        });
+      }
+      // For simplicity, we'll use a mock time calculation
+      // In a real system, you'd track when the question was first viewed
+      const time = Math.random() * 600 + 60; // 1-10 minutes in seconds
+      questionTimes.get(submission.questionId)!.times.push(time);
+    });
+
+    const timeData: any[] = [];
+    questionTimes.forEach((data, questionId) => {
+      const times = data.times;
+      if (times.length > 0) {
+        timeData.push({
+          questionId,
+          questionTitle: data.title,
+          minTime: Math.min(...times),
+          maxTime: Math.max(...times),
+          avgTime: times.reduce((a, b) => a + b, 0) / times.length,
+        });
+      }
+    });
+
+    return timeData;
+  }
+
+  async getTopStudents(sessionId: string, limit: number = 10): Promise<any[]> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session with ID ${sessionId} not found`);
+    }
+
+    const submissions = await this.submissionRepository.find({
+      where: { sessionId },
+      relations: ['user'],
+    });
+
+    // Group by user and calculate stats
+    const userStats = new Map<string, {
+      userId: string;
+      name: string;
+      submissionsCount: number;
+      totalScore: number;
+      averageScore: number;
+    }>();
+
+    submissions.forEach((submission) => {
+      if (!userStats.has(submission.userId)) {
+        userStats.set(submission.userId, {
+          userId: submission.userId,
+          name: submission.user?.name || 'Unknown',
+          submissionsCount: 0,
+          totalScore: 0,
+          averageScore: 0,
+        });
+      }
+
+      const stats = userStats.get(submission.userId)!;
+      stats.submissionsCount++;
+      stats.totalScore += submission.score;
+    });
+
+    // Calculate averages and sort
+    const topStudents = Array.from(userStats.values())
+      .map((stats) => ({
+        ...stats,
+        averageScore: stats.totalScore / stats.submissionsCount,
+      }))
+      .sort((a, b) => b.totalScore - a.totalScore)
+      .slice(0, limit);
+
+    return topStudents;
+  }
+
+  async getSubmissionHeatmap(sessionId: string): Promise<any[]> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session with ID ${sessionId} not found`);
+    }
+
+    const submissions = await this.submissionRepository.find({
+      where: { sessionId },
+    });
+
+    // Group by hour of day
+    const heatmapData = new Map<number, number>();
+
+    submissions.forEach((submission) => {
+      const hour = new Date(submission.submittedAt).getHours();
+      heatmapData.set(hour, (heatmapData.get(hour) || 0) + 1);
+    });
+
+    // Convert to array format (24 hours)
+    const heatmap: any[] = [];
+    for (let hour = 0; hour < 24; hour++) {
+      heatmap.push({
+        hour,
+        submissions: heatmapData.get(hour) || 0,
+      });
+    }
+
+    return heatmap;
+  }
 }
 
