@@ -48,6 +48,7 @@
     "test:db:stop": "bash test/scripts/test-db.sh stop",
     "test:db:check": "bash test/scripts/test-db.sh check",
     "test:verify": "node test/scripts/verify-setup.js",
+    "test:connection": "ts-node test/scripts/test-connection.ts",
     "pretest:integration": "bash test/scripts/test-db.sh check"
   },
   "dependencies": {
