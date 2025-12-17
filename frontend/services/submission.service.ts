@@ -75,6 +75,17 @@ class SubmissionService {
     }
   }
 
+  async getAllSubmissions(): Promise<Submission[]> {
+    try {
+      const response = await api.get<any[]>("/submissions");
+      return response.data.map(transformSubmission);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch submissions"
+      );
+    }
+  }
+
   async getSubmissionsBySession(sessionId: string): Promise<Submission[]> {
     try {
       const response = await api.get<any[]>("/submissions", {

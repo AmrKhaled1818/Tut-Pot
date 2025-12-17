@@ -53,5 +53,13 @@ export class SessionsController {
   async publish(@Param('id') id: string) {
     return this.sessionsService.publish(id);
   }
+
+  @Post(':id/join')
+  async joinSession(
+    @Param('id') id: string,
+    @Body() body: { passcode: string },
+  ) {
+    return this.sessionsService.joinSession(id, body.passcode);
+  }
 }
 

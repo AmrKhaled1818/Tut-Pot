@@ -1,14 +1,15 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Question } from './entities/question.entity';
 import { TestCase } from './entities/test-case.entity';
 import { MCQOption } from './entities/mcq-option.entity';
 import { CreateQuestionDto } from './dto/create-question.dto';
-import { User, UserRole } from '../auth/entities/user.entity';
+import { UserRole } from '../auth/entities/user.entity';
 
 @Injectable()
 export class QuestionsService {
@@ -56,10 +57,7 @@ export class QuestionsService {
     }
 
     // Create MCQ options if provided
-    if (
-      createQuestionDto.mcqOptions &&
-      createQuestionDto.mcqOptions.length > 0
-    ) {
+    if (createQuestionDto.mcqOptions && createQuestionDto.mcqOptions.length > 0) {
       const mcqOptions = createQuestionDto.mcqOptions.map((opt) =>
         this.mcqOptionRepository.create({
           questionId: savedQuestion.id,
@@ -108,72 +106,122 @@ export class QuestionsService {
     id: string,
     updateDto: Partial<CreateQuestionDto>,
   ): Promise<Question> {
-    const question = await this.questionRepository.findOne({
-      where: { id },
-      relations: ['testCases', 'mcqOptions'],
-    });
+    try {
+      const question = await this.questionRepository.findOne({
+        where: { id },
+        relations: ['testCases', 'mcqOptions'],
+      });
 
-    if (!question) {
-      throw new NotFoundException(`Question with ID ${id} not found`);
-    }
-
-    // Extract fields
-    const { testCases, mcqOptions, tags, ...basicFields } = updateDto;
-
-    // Sanitize tags if provided
-    const sanitizedTags = tags ? this.sanitizeTags(tags) : undefined;
-
-    // Handle test cases update
-    if (testCases !== undefined) {
-      // Delete existing test cases
-      if (question.testCases && question.testCases.length > 0) {
-        await this.testCaseRepository.remove(question.testCases);
+      if (!question) {
+        throw new NotFoundException(`Question with ID ${id} not found`);
       }
-      // Create new test cases
-      if (testCases.length > 0) {
-        const newTestCases = testCases.map((tc) =>
-          this.testCaseRepository.create({
-            questionId: question.id,
-            input: tc.input,
-            expectedOutput: tc.expectedOutput,
-            isHidden: tc.isHidden ?? false,
-            points: tc.points,
-          }),
-        );
-        await this.testCaseRepository.save(newTestCases);
-      }
-    }
 
-    // Handle MCQ options update
-    if (mcqOptions !== undefined) {
-      // Delete existing MCQ options
-      if (question.mcqOptions && question.mcqOptions.length > 0) {
-        await this.mcqOptionRepository.remove(question.mcqOptions);
+      // Ensure question has an ID (safety)
+      if (!question.id) {
+        throw new InternalServerErrorException('Question ID is missing');
       }
-      // Create new MCQ options
-      if (mcqOptions.length > 0) {
-        const newMcqOptions = mcqOptions.map((opt) =>
-          this.mcqOptionRepository.create({
-            questionId: question.id,
-            text: opt.text,
-            isCorrect: opt.isCorrect ?? false,
-          }),
-        );
-        await this.mcqOptionRepository.save(newMcqOptions);
-      }
-    }
 
-    // Update basic question fields using update() instead of save()
-    // to avoid triggering updates on tracked relationships
-    if (Object.keys(basicFields).length > 0 || sanitizedTags !== undefined) {
-      const updateData: any = { ...basicFields };
+      // Extract nested + special fields so we don't blindly assign them
+      const {
+        testCases,
+        mcqOptions,
+        examples,
+        sheetId, // intentionally not updatable
+        tags,
+        ...basicFields
+      } = updateDto;
+
+      // Sanitize tags if provided
+      const sanitizedTags = tags ? this.sanitizeTags(tags) : undefined;
+
+      // Only update fields that are actually provided (excluding nested objects)
+      Object.keys(basicFields).forEach((key) => {
+        const value = (basicFields as any)[key];
+        if (value !== undefined) {
+          (question as any)[key] = value;
+        }
+      });
+
+      // Handle tags update explicitly (sanitized)
       if (sanitizedTags !== undefined) {
-        updateData.tags = sanitizedTags;
+        question.tags = sanitizedTags;
       }
-      await this.questionRepository.update(id, updateData);
-    }
 
-    return this.findOne(id);
+      // Handle examples update explicitly
+      if (examples !== undefined) {
+        question.examples =
+          Array.isArray(examples) && examples.length > 0
+            ? examples
+            : undefined;
+      }
+
+      // Save the question first to ensure it has a valid ID
+      const savedQuestion = await this.questionRepository.save(question);
+      const questionId = savedQuestion.id;
+
+      // Handle test cases update
+      if (testCases !== undefined) {
+        // Delete existing test cases using the original question's relations
+        if (question.testCases && question.testCases.length > 0) {
+          await this.testCaseRepository.remove(question.testCases);
+        }
+
+        // Create new test cases
+        if (Array.isArray(testCases) && testCases.length > 0) {
+          const newTestCases = testCases.map((tc) =>
+            this.testCaseRepository.create({
+              questionId,
+              input: tc.input,
+              expectedOutput: tc.expectedOutput,
+              isHidden: tc.isHidden ?? false,
+              points: tc.points ?? 0,
+            }),
+          );
+          await this.testCaseRepository.save(newTestCases);
+        }
+      }
+
+      // Handle MCQ options update
+      if (mcqOptions !== undefined) {
+        // Delete existing MCQ options using the original question's relations
+        if (question.mcqOptions && question.mcqOptions.length > 0) {
+          await this.mcqOptionRepository.remove(question.mcqOptions);
+        }
+
+        // Create new MCQ options
+        if (Array.isArray(mcqOptions) && mcqOptions.length > 0) {
+          const newMcqOptions = mcqOptions.map((opt) =>
+            this.mcqOptionRepository.create({
+              questionId,
+              text: opt.text,
+              isCorrect: opt.isCorrect ?? false,
+            }),
+          );
+          await this.mcqOptionRepository.save(newMcqOptions);
+        }
+      }
+
+      return this.findOne(questionId);
+    } catch (error) {
+      console.error('Error updating question:', error);
+
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+
+      console.error('Error details:', {
+        message: errorMessage,
+        stack: error instanceof Error ? error.stack : undefined,
+        updateDto,
+      });
+
+      throw new InternalServerErrorException(
+        `Failed to update question: ${errorMessage}`,
+      );
+    }
   }
 
   async delete(id: string): Promise<void> {

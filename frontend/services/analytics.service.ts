@@ -13,8 +13,16 @@ class AnalyticsService {
     sessionId: string,
     days: number = 7
   ): Promise<ParticipationData[]> {
-    // Backend doesn't have this endpoint yet, return empty array
-    return [];
+    try {
+      const response = await api.get<any[]>(
+        `/analytics/sessions/${sessionId}/participation?days=${days}`
+      );
+      return response.data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch participation data"
+      );
+    }
   }
 
   async getQuestionAnalytics(sessionId: string): Promise<QuestionAnalytics[]> {
@@ -58,20 +66,44 @@ class AnalyticsService {
   async getSubmissionHeatmap(
     sessionId: string
   ): Promise<SubmissionHeatmapData[]> {
-    // Backend doesn't have this endpoint yet, return empty array
-    return [];
+    try {
+      const response = await api.get<any[]>(
+        `/analytics/sessions/${sessionId}/heatmap`
+      );
+      return response.data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch heatmap data"
+      );
+    }
   }
 
   async getTimeToSolveData(
     sessionId: string
   ): Promise<TimeToSolveData[]> {
-    // Backend doesn't have this endpoint yet, return empty array
-    return [];
+    try {
+      const response = await api.get<any[]>(
+        `/analytics/sessions/${sessionId}/time-to-solve`
+      );
+      return response.data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch time to solve data"
+      );
+    }
   }
 
   async getTopStudents(sessionId: string, limit: number = 10): Promise<TopStudent[]> {
-    // Backend doesn't have this endpoint yet, return empty array
-    return [];
+    try {
+      const response = await api.get<any[]>(
+        `/analytics/sessions/${sessionId}/top-students?limit=${limit}`
+      );
+      return response.data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to fetch top students"
+      );
+    }
   }
 }
 

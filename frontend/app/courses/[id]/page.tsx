@@ -136,40 +136,49 @@ export default function CourseDetailPage() {
           </motion.div>
 
           {/* Tabs */}
-          <div className="flex gap-4 border-b border-white/10">
-            <button
-              onClick={() => setActiveTab("sessions")}
-              className={`px-4 py-2 font-semibold transition-colors ${
-                activeTab === "sessions"
-                  ? "text-purple-300 border-b-2 border-purple-500"
-                  : "text-gray-400 hover:text-white"
-              }`}
-            >
-              Sessions
-            </button>
-            {isTA && (
-              <>
-                <button
-                  onClick={() => setActiveTab("sheets")}
-                  className={`px-4 py-2 font-semibold transition-colors ${
-                    activeTab === "sheets"
-                      ? "text-purple-300 border-b-2 border-purple-500"
-                      : "text-gray-400 hover:text-white"
-                  }`}
-                >
-                  Sheets
-                </button>
-                <button
-                  onClick={() => setActiveTab("performance")}
-                  className={`px-4 py-2 font-semibold transition-colors ${
-                    activeTab === "performance"
-                      ? "text-purple-300 border-b-2 border-purple-500"
-                      : "text-gray-400 hover:text-white"
-                  }`}
-                >
-                  Performance
-                </button>
-              </>
+          <div className="flex items-center justify-between">
+            <div className="flex gap-4 border-b border-white/10">
+              <button
+                onClick={() => setActiveTab("sessions")}
+                className={`px-4 py-2 font-semibold transition-colors ${
+                  activeTab === "sessions"
+                    ? "text-purple-300 border-b-2 border-purple-500"
+                    : "text-gray-400 hover:text-white"
+                }`}
+              >
+                Sessions
+              </button>
+              {isTA && (
+                <>
+                  <button
+                    onClick={() => setActiveTab("sheets")}
+                    className={`px-4 py-2 font-semibold transition-colors ${
+                      activeTab === "sheets"
+                        ? "text-purple-300 border-b-2 border-purple-500"
+                        : "text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    Sheets
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("performance")}
+                    className={`px-4 py-2 font-semibold transition-colors ${
+                      activeTab === "performance"
+                        ? "text-purple-300 border-b-2 border-purple-500"
+                        : "text-gray-400 hover:text-white"
+                    }`}
+                  >
+                    Performance
+                  </button>
+                </>
+              )}
+            </div>
+            {(user?.role === UserRole.ADMIN || user?.role === UserRole.TA) && (
+              <Link href={`/courses/${courseId}/enroll`}>
+                <GradientButton variant="secondary" size="sm">
+                  Manage {user?.role === UserRole.ADMIN ? "TAs" : "Students"}
+                </GradientButton>
+              </Link>
             )}
           </div>
 

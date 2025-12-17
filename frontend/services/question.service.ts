@@ -104,29 +104,70 @@ class QuestionService {
     id: string,
     input: Partial<CreateQuestionInput>
   ): Promise<Question> {
+    let updateData: any;
     try {
-      const updateData: any = { ...input };
+      updateData = { ...input };
+      
+      // Remove undefined values
+      Object.keys(updateData).forEach(key => {
+        if (updateData[key] === undefined) {
+          delete updateData[key];
+        }
+      });
+
       if (input.testCases) {
-        updateData.testCases = input.testCases.map((tc) => ({
-          input: tc.input,
-          expectedOutput: tc.expectedOutput,
-          isHidden: tc.isHidden,
-          points: tc.points,
-        }));
+        updateData.testCases = input.testCases
+          .filter((tc) => tc.input && tc.expectedOutput) // Only include valid test cases
+          .map((tc) => ({
+            input: String(tc.input).trim(),
+            expectedOutput: String(tc.expectedOutput).trim(),
+            isHidden: tc.isHidden ?? false,
+            points: Number(tc.points) || 0, // Ensure points is a number
+          }));
       }
+      
       if (input.mcqOptions) {
-        updateData.mcqOptions = input.mcqOptions.map((opt) => ({
-          text: opt.text,
-          isCorrect: opt.isCorrect,
-        }));
+        updateData.mcqOptions = input.mcqOptions
+          .filter((opt) => opt.text && opt.text.trim()) // Only include valid options
+          .map((opt) => ({
+            text: String(opt.text).trim(),
+            isCorrect: opt.isCorrect ?? false,
+          }));
       }
 
+      // Ensure examples are properly formatted
+      if (input.examples) {
+        updateData.examples = input.examples
+          .filter((ex) => ex.input && ex.output)
+          .map((ex) => ({
+            input: String(ex.input).trim(),
+            output: String(ex.output).trim(),
+            explanation: ex.explanation ? String(ex.explanation).trim() : undefined,
+          }));
+      }
+
+      console.log("Sending update request:", { id, updateData });
       const response = await api.patch<any>(`/questions/${id}`, updateData);
       return transformQuestion(response.data);
     } catch (error: any) {
-      throw new Error(
-        error.response?.data?.message || "Failed to update question"
-      );
+      // Better error logging
+      const errorData = error.response?.data || {};
+      const errorMessage = 
+        errorData.message || 
+        errorData.error ||
+        error.message || 
+        "Failed to update question";
+      
+      console.error("Update question error:", {
+        message: errorMessage,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: errorData,
+        fullError: error,
+        requestData: updateData,
+      });
+      
+      throw new Error(errorMessage);
     }
   }
 

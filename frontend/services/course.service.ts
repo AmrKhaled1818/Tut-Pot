@@ -1,4 +1,4 @@
-import { Course, CourseWithStats } from "@/types";
+import { Course, CourseWithStats, User } from "@/types";
 import api from "@/lib/api";
 
 // Helper to transform backend course to frontend CourseWithStats
@@ -10,12 +10,15 @@ const transformCourse = (backendCourse: any): CourseWithStats => {
   const studentCount = enrolledUsers.filter((u: any) => u.role === "STUDENT").length;
   const taCount = enrolledUsers.filter((u: any) => u.role === "TA").length;
   
-  // Calculate active sessions
+  // Calculate active sessions based on current time (regardless of stored status)
   const now = new Date();
   const activeSessionsCount = sessions.filter((s: any) => {
+    if (!s.opensAt || !s.closesAt) return false;
     const opensAt = new Date(s.opensAt);
     const closesAt = new Date(s.closesAt);
-    return opensAt <= now && closesAt >= now && s.status === "ACTIVE";
+    // Session is active if current time is between opensAt and closesAt
+    // and status is not DRAFT or CLOSED
+    return opensAt <= now && closesAt >= now && s.status !== "DRAFT" && s.status !== "CLOSED";
   }).length;
 
   return {
@@ -30,6 +33,14 @@ const transformCourse = (backendCourse: any): CourseWithStats => {
     todayActivity: 0, // Backend doesn't provide this, default to 0
     createdAt: new Date(backendCourse.createdAt),
     updatedAt: new Date(backendCourse.updatedAt),
+    enrolledUsers: enrolledUsers.map((u: any) => ({
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      avatar: u.avatar,
+      createdAt: new Date(u.createdAt),
+    })),
   };
 };
 
@@ -100,6 +111,32 @@ class CourseService {
     } catch (error: any) {
       throw new Error(
         error.response?.data?.message || "Failed to delete course"
+      );
+    }
+  }
+
+  async enrollUser(courseId: string, userId: string): Promise<CourseWithStats> {
+    try {
+      const response = await api.post<any>(`/courses/${courseId}/enroll`, {
+        userId,
+      });
+      return transformCourse(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to enroll user"
+      );
+    }
+  }
+
+  async unenrollUser(courseId: string, userId: string): Promise<CourseWithStats> {
+    try {
+      const response = await api.post<any>(`/courses/${courseId}/unenroll`, {
+        userId,
+      });
+      return transformCourse(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to unenroll user"
       );
     }
   }

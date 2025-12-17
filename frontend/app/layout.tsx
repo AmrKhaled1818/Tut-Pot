@@ -40,7 +40,7 @@ export default function RootLayout({
       <body className={`${inter.variable} ${poppins.variable} ${firaCode.variable} antialiased`}>
         <AuthProvider>
           <Navbar />
-          <main className="pt-16 min-h-screen">{children}</main>
+          <main className="pt-24 min-h-screen">{children}</main>
         </AuthProvider>
       </body>
     </html>

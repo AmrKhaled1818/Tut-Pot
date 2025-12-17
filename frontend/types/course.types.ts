@@ -21,5 +21,6 @@ export interface CourseWithStats extends Course {
   taCount: number;
   activeSessionsCount: number;
   todayActivity: number;
+  enrolledUsers?: User[];
 }
 

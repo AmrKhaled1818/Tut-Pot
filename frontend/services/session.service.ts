@@ -3,21 +3,58 @@ import {
   SessionStatus,
   CreateSessionInput,
   SessionWithProgress,
+  Sheet,
 } from "@/types";
 import api from "@/lib/api";
+
+// Helper to transform backend sheet to frontend Sheet (same as in sheet.service.ts)
+const transformSheet = (backendSheet: any): Sheet => {
+  const questions = backendSheet.questions || [];
+  const questionIds = questions.map((q: any) => q.id);
+
+  return {
+    id: backendSheet.id,
+    title: backendSheet.title,
+    description: backendSheet.description,
+    courseId: backendSheet.courseId,
+    creatorId: backendSheet.creatorId || "",
+    isPublic: backendSheet.isPublic || false,
+    questionIds,
+    questions: questions.length > 0 ? questions : undefined,
+    questionCount: questions.length, // Calculate from questions array
+    createdAt: new Date(backendSheet.createdAt),
+    updatedAt: new Date(backendSheet.updatedAt),
+  };
+};
 
 // Helper to transform backend session to frontend Session
 const transformSession = (backendSession: any): Session => {
   const sheets = backendSession.sheets || [];
   const sheetIds = sheets.map((s: any) => s.id);
+  
+  // Transform sheets to include questionCount
+  const transformedSheets = sheets.map(transformSheet);
+
+  // Ensure title is properly set - check if title exists and is not the ID
+  let title = backendSession.title;
+  
+  // If title is missing, null, undefined, or equals the ID, use a fallback
+  if (!title || title === backendSession.id || title.trim() === '') {
+    console.warn('Session missing title, using fallback:', {
+      id: backendSession.id,
+      title: backendSession.title,
+      fullSession: backendSession
+    });
+    title = `Session ${backendSession.id?.substring(0, 8) || 'Unknown'}`;
+  }
 
   return {
     id: backendSession.id,
-    title: backendSession.title,
+    title: title,
     description: backendSession.description,
     courseId: backendSession.courseId,
     sheetIds,
-    sheets: sheets.length > 0 ? sheets : undefined,
+    sheets: transformedSheets.length > 0 ? transformedSheets : undefined,
     status: backendSession.status as SessionStatus,
     opensAt: new Date(backendSession.opensAt),
     closesAt: new Date(backendSession.closesAt),
@@ -27,7 +64,13 @@ const transformSession = (backendSession: any): Session => {
     rules: backendSession.rules,
     createdAt: new Date(backendSession.createdAt),
     updatedAt: new Date(backendSession.updatedAt),
-  };
+    // Include course info if available
+    course: backendSession.course ? {
+      id: backendSession.course.id,
+      name: backendSession.course.name,
+      code: backendSession.course.code,
+    } : undefined,
+  } as Session & { course?: { id: string; name: string; code: string } };
 };
 
 class SessionService {

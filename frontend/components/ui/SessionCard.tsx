@@ -54,7 +54,9 @@ export const SessionCard: React.FC<SessionCardProps> = ({
     >
       <div className="flex items-start justify-between mb-3">
         <div className="flex-1">
-          <h3 className="text-xl font-bold text-white mb-1">{session.title}</h3>
+          <h3 className="text-xl font-bold text-white mb-1">
+            {session.title || `Session ${session.id.substring(0, 8)}`}
+          </h3>
           {session.description && (
             <p className="text-sm text-gray-400 line-clamp-2">{session.description}</p>
           )}

@@ -6,8 +6,9 @@ import {
   IsInt,
   IsArray,
   ValidateNested,
+  Min,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Type, Transform } from 'class-transformer';
 import {
   QuestionType,
   Difficulty,
@@ -27,7 +28,8 @@ export class TestCaseDto {
   isHidden?: boolean;
 
   @IsInt()
-  @IsNotEmpty()
+  @Min(0)
+  @Transform(({ value }) => (value === null || value === undefined ? 0 : Number(value)))
   points: number;
 }
 
