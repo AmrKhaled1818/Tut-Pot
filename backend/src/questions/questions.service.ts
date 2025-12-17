@@ -1,11 +1,15 @@
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Question } from './entities/question.entity';
 import { TestCase } from './entities/test-case.entity';
 import { MCQOption } from './entities/mcq-option.entity';
 import { CreateQuestionDto } from './dto/create-question.dto';
-import { User, UserRole } from '../auth/entities/user.entity';
+import { UserRole } from '../auth/entities/user.entity';
 
 @Injectable()
 export class QuestionsService {
@@ -19,6 +23,9 @@ export class QuestionsService {
   ) {}
 
   async create(createQuestionDto: CreateQuestionDto): Promise<Question> {
+    // Validate and sanitize tags
+    const sanitizedTags = this.sanitizeTags(createQuestionDto.tags || []);
+
     const question = this.questionRepository.create({
       sheetId: createQuestionDto.sheetId,
       type: createQuestionDto.type,
@@ -26,7 +33,7 @@ export class QuestionsService {
       description: createQuestionDto.description,
       difficulty: createQuestionDto.difficulty,
       points: createQuestionDto.points,
-      tags: createQuestionDto.tags || [],
+      tags: sanitizedTags,
       language: createQuestionDto.language,
       starterCode: createQuestionDto.starterCode,
       constraints: createQuestionDto.constraints,
@@ -65,7 +72,8 @@ export class QuestionsService {
   }
 
   async findAll(sheetId?: string): Promise<Question[]> {
-    const query = this.questionRepository.createQueryBuilder('question')
+    const query = this.questionRepository
+      .createQueryBuilder('question')
       .leftJoinAndSelect('question.testCases', 'testCase')
       .leftJoinAndSelect('question.mcqOptions', 'mcqOption');
 
@@ -108,24 +116,43 @@ export class QuestionsService {
         throw new NotFoundException(`Question with ID ${id} not found`);
       }
 
-      // Ensure question has an ID
+      // Ensure question has an ID (safety)
       if (!question.id) {
         throw new InternalServerErrorException('Question ID is missing');
       }
 
-      // Update basic question fields (excluding nested objects and sheetId which shouldn't be updated)
-      const { testCases, mcqOptions, examples, sheetId, ...basicFields } = updateDto;
-      
-      // Only update fields that are actually provided
+      // Extract nested + special fields so we don't blindly assign them
+      const {
+        testCases,
+        mcqOptions,
+        examples,
+        sheetId, // intentionally not updatable
+        tags,
+        ...basicFields
+      } = updateDto;
+
+      // Sanitize tags if provided
+      const sanitizedTags = tags ? this.sanitizeTags(tags) : undefined;
+
+      // Only update fields that are actually provided (excluding nested objects)
       Object.keys(basicFields).forEach((key) => {
-        if (basicFields[key] !== undefined) {
-          (question as any)[key] = basicFields[key];
+        const value = (basicFields as any)[key];
+        if (value !== undefined) {
+          (question as any)[key] = value;
         }
       });
-      
-      // Handle examples update
+
+      // Handle tags update explicitly (sanitized)
+      if (sanitizedTags !== undefined) {
+        question.tags = sanitizedTags;
+      }
+
+      // Handle examples update explicitly
       if (examples !== undefined) {
-        question.examples = Array.isArray(examples) && examples.length > 0 ? examples : undefined;
+        question.examples =
+          Array.isArray(examples) && examples.length > 0
+            ? examples
+            : undefined;
       }
 
       // Save the question first to ensure it has a valid ID
@@ -138,11 +165,12 @@ export class QuestionsService {
         if (question.testCases && question.testCases.length > 0) {
           await this.testCaseRepository.remove(question.testCases);
         }
+
         // Create new test cases
         if (Array.isArray(testCases) && testCases.length > 0) {
           const newTestCases = testCases.map((tc) =>
             this.testCaseRepository.create({
-              questionId: questionId,
+              questionId,
               input: tc.input,
               expectedOutput: tc.expectedOutput,
               isHidden: tc.isHidden ?? false,
@@ -159,11 +187,12 @@ export class QuestionsService {
         if (question.mcqOptions && question.mcqOptions.length > 0) {
           await this.mcqOptionRepository.remove(question.mcqOptions);
         }
+
         // Create new MCQ options
         if (Array.isArray(mcqOptions) && mcqOptions.length > 0) {
           const newMcqOptions = mcqOptions.map((opt) =>
             this.mcqOptionRepository.create({
-              questionId: questionId,
+              questionId,
               text: opt.text,
               isCorrect: opt.isCorrect ?? false,
             }),
@@ -175,16 +204,23 @@ export class QuestionsService {
       return this.findOne(questionId);
     } catch (error) {
       console.error('Error updating question:', error);
+
       if (error instanceof NotFoundException) {
         throw error;
       }
-      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+
+      const errorMessage =
+        error instanceof Error ? error.message : 'Unknown error';
+
       console.error('Error details:', {
         message: errorMessage,
         stack: error instanceof Error ? error.stack : undefined,
         updateDto,
       });
-      throw new InternalServerErrorException(`Failed to update question: ${errorMessage}`);
+
+      throw new InternalServerErrorException(
+        `Failed to update question: ${errorMessage}`,
+      );
     }
   }
 
@@ -194,5 +230,21 @@ export class QuestionsService {
       throw new NotFoundException(`Question with ID ${id} not found`);
     }
   }
-}
 
+  /**
+   * Sanitize tags by removing empty strings, trimming whitespace, and removing duplicates
+   */
+  private sanitizeTags(tags: string[]): string[] {
+    if (!tags || tags.length === 0) {
+      return [];
+    }
+
+    // Filter out empty/whitespace-only tags, trim, and remove duplicates
+    const sanitized = tags
+      .map((tag) => tag.trim())
+      .filter((tag) => tag.length > 0);
+
+    // Remove duplicates using Set
+    return [...new Set(sanitized)];
+  }
+}

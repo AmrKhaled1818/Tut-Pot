@@ -622,4 +622,113 @@ describe('SheetsService', () => {
       );
     });
   });
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // TEST SUITE: Update Sheet
+  // ═══════════════════════════════════════════════════════════════════════════
+  describe('update', () => {
+    /**
+     * Test: Update sheet title and description
+     * Expected: sheet updated and saved
+     */
+    it('should update sheet fields', async () => {
+      // Arrange
+      sheetRepository.findOne!.mockResolvedValueOnce({ ...mockSheet });
+      sheetRepository.save!.mockResolvedValue({
+        ...mockSheet,
+        title: 'Updated Title',
+        description: 'Updated Description',
+      });
+      sheetRepository.findOne!.mockResolvedValueOnce({
+        ...mockSheet,
+        title: 'Updated Title',
+        description: 'Updated Description',
+        questions: [],
+      });
+
+      // Act
+      const result = await service.update('sheet-123', {
+        title: 'Updated Title',
+        description: 'Updated Description',
+      });
+
+      // Assert
+      expect(result.title).toBe('Updated Title');
+      expect(result.description).toBe('Updated Description');
+      expect(sheetRepository.save).toHaveBeenCalled();
+    });
+
+    /**
+     * Test: Update non-existent sheet
+     * Expected: NotFoundException thrown
+     */
+    it('should throw NotFoundException when updating non-existent sheet', async () => {
+      // Arrange
+      sheetRepository.findOne!.mockResolvedValue(null);
+
+      // Act & Assert
+      await expect(service.update('nonexistent', { title: 'New' })).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    /**
+     * Test: Update isPublic flag
+     * Expected: isPublic updated correctly
+     */
+    it('should update isPublic flag', async () => {
+      // Arrange
+      sheetRepository.findOne!.mockResolvedValueOnce({ ...mockSheet, isPublic: false });
+      sheetRepository.save!.mockResolvedValue({
+        ...mockSheet,
+        isPublic: true,
+      });
+      sheetRepository.findOne!.mockResolvedValueOnce({
+        ...mockSheet,
+        isPublic: true,
+        questions: [],
+      });
+
+      // Act
+      const result = await service.update('sheet-123', { isPublic: true });
+
+      // Assert
+      expect(result.isPublic).toBe(true);
+    });
+  });
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // TEST SUITE: Delete Sheet
+  // ═══════════════════════════════════════════════════════════════════════════
+  describe('delete', () => {
+    /**
+     * Test: Delete sheet successfully
+     * Expected: sheet removed from database
+     */
+    it('should delete sheet successfully', async () => {
+      // Arrange
+      sheetRepository.delete!.mockResolvedValue({ affected: 1 });
+
+      // Act
+      await service.delete('sheet-123');
+
+      // Assert
+      expect(sheetRepository.delete).toHaveBeenCalledWith('sheet-123');
+    });
+
+    /**
+     * Test: Delete non-existent sheet
+     * Expected: NotFoundException thrown
+     */
+    it('should throw NotFoundException when sheet not found', async () => {
+      // Arrange
+      sheetRepository.delete!.mockResolvedValue({ affected: 0 });
+
+      // Act & Assert
+      await expect(service.delete('nonexistent')).rejects.toThrow(NotFoundException);
+      await expect(service.delete('nonexistent')).rejects.toThrow(
+        'Sheet with ID nonexistent not found',
+      );
+    });
+  });
 });
