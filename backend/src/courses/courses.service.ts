@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Course } from './entities/course.entity';
@@ -84,6 +84,77 @@ export class CoursesService {
     }
 
     await this.courseRepository.remove(course);
+  }
+
+  async enrollUser(courseId: string, userId: string, requesterId: string, requesterRole: UserRole): Promise<Course> {
+    const course = await this.courseRepository.findOne({
+      where: { id: courseId },
+      relations: ['enrolledUsers'],
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Course with ID ${courseId} not found`);
+    }
+
+    const user = await this.userRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    // Authorization checks
+    if (requesterRole === UserRole.ADMIN) {
+      // Admin can assign TAs to courses
+      if (user.role !== UserRole.TA) {
+        throw new ForbiddenException(
+          `Cannot assign user "${user.name}" (${user.email}) to course. Only users with TA role can be assigned by admins. Current role: ${user.role}`
+        );
+      }
+    } else if (requesterRole === UserRole.TA) {
+      // TA can assign students to courses they manage
+      if (course.adminId !== requesterId) {
+        throw new ForbiddenException('You can only assign students to courses you manage');
+      }
+      if (user.role !== UserRole.STUDENT) {
+        throw new ForbiddenException('TAs can only assign students to courses');
+      }
+    } else {
+      throw new ForbiddenException('Only admins and TAs can enroll users');
+    }
+
+    // Check if user is already enrolled
+    if (course.enrolledUsers.some((u) => u.id === userId)) {
+      throw new ConflictException('User is already enrolled in this course');
+    }
+
+    course.enrolledUsers.push(user);
+    return this.courseRepository.save(course);
+  }
+
+  async unenrollUser(courseId: string, userId: string, requesterId: string, requesterRole: UserRole): Promise<Course> {
+    const course = await this.courseRepository.findOne({
+      where: { id: courseId },
+      relations: ['enrolledUsers'],
+    });
+
+    if (!course) {
+      throw new NotFoundException(`Course with ID ${courseId} not found`);
+    }
+
+    // Authorization checks
+    if (requesterRole === UserRole.ADMIN) {
+      // Admin can unenroll anyone
+    } else if (requesterRole === UserRole.TA) {
+      // TA can unenroll students from courses they manage
+      if (course.adminId !== requesterId) {
+        throw new ForbiddenException('You can only unenroll users from courses you manage');
+      }
+    } else {
+      throw new ForbiddenException('Only admins and TAs can unenroll users');
+    }
+
+    // Remove user from enrolled users
+    course.enrolledUsers = course.enrolledUsers.filter((u) => u.id !== userId);
+    return this.courseRepository.save(course);
   }
 }
 

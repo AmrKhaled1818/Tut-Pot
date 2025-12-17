@@ -101,5 +101,20 @@ export class AuthService {
   async validateUser(userId: string): Promise<User | null> {
     return this.userRepository.findOne({ where: { id: userId } });
   }
+
+  async findAll(role?: UserRole): Promise<User[]> {
+    const where = role ? { role } : {};
+    const users = await this.userRepository.find({
+      where,
+      select: ['id', 'email', 'name', 'role', 'avatar', 'createdAt'],
+    });
+    
+    // Additional safety check: filter by role if provided
+    if (role) {
+      return users.filter((u) => u.role === role);
+    }
+    
+    return users;
+  }
 }
 

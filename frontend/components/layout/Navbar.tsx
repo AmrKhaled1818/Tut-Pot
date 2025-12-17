@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth-context";
 import { usePathname, useRouter } from "next/navigation";
 import { UserRole } from "@/types";
 import { GradientButton } from "@/components/ui/GradientButton";
-import { Bell, Home, BookOpen, Trophy, User } from "lucide-react";
+import { Bell, Home, BookOpen, Trophy, User, Users } from "lucide-react";
 import { motion } from "framer-motion";
 
 export const Navbar: React.FC = () => {
@@ -18,10 +18,16 @@ export const Navbar: React.FC = () => {
 
   const isStudent = user.role === UserRole.STUDENT;
   const isTA = user.role === UserRole.TA;
+  const isAdmin = user.role === UserRole.ADMIN;
 
   const navItems = [
     { href: isStudent ? "/dashboard" : "/ta-dashboard", label: "Dashboard", icon: Home },
     { href: "/courses", label: "Courses", icon: BookOpen },
+    ...(isAdmin
+      ? [
+          { href: "/admin/enrollments", label: "Assign TAs", icon: Users },
+        ]
+      : []),
     ...(isTA
       ? [
           { href: "/analytics", label: "Analytics", icon: BookOpen },

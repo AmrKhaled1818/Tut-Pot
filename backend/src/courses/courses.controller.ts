@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { CoursesService } from './courses.service';
 import { CreateCourseDto } from './dto/create-course.dto';
+import { EnrollUserDto } from './dto/enroll-user.dto';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -47,6 +48,38 @@ export class CoursesController {
   async delete(@Param('id') id: string, @CurrentUser() user: User) {
     await this.coursesService.delete(id, user.id);
     return { message: 'Course deleted successfully' };
+  }
+
+  @Post(':id/enroll')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.TA)
+  async enrollUser(
+    @Param('id') courseId: string,
+    @Body() enrollDto: EnrollUserDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.coursesService.enrollUser(
+      courseId,
+      enrollDto.userId,
+      user.id,
+      user.role,
+    );
+  }
+
+  @Post(':id/unenroll')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.TA)
+  async unenrollUser(
+    @Param('id') courseId: string,
+    @Body() enrollDto: EnrollUserDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.coursesService.unenrollUser(
+      courseId,
+      enrollDto.userId,
+      user.id,
+      user.role,
+    );
   }
 }
 

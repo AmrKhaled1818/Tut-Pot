@@ -1,4 +1,4 @@
-import { Course, CourseWithStats } from "@/types";
+import { Course, CourseWithStats, User } from "@/types";
 import api from "@/lib/api";
 
 // Helper to transform backend course to frontend CourseWithStats
@@ -33,6 +33,14 @@ const transformCourse = (backendCourse: any): CourseWithStats => {
     todayActivity: 0, // Backend doesn't provide this, default to 0
     createdAt: new Date(backendCourse.createdAt),
     updatedAt: new Date(backendCourse.updatedAt),
+    enrolledUsers: enrolledUsers.map((u: any) => ({
+      id: u.id,
+      email: u.email,
+      name: u.name,
+      role: u.role,
+      avatar: u.avatar,
+      createdAt: new Date(u.createdAt),
+    })),
   };
 };
 
@@ -103,6 +111,32 @@ class CourseService {
     } catch (error: any) {
       throw new Error(
         error.response?.data?.message || "Failed to delete course"
+      );
+    }
+  }
+
+  async enrollUser(courseId: string, userId: string): Promise<CourseWithStats> {
+    try {
+      const response = await api.post<any>(`/courses/${courseId}/enroll`, {
+        userId,
+      });
+      return transformCourse(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to enroll user"
+      );
+    }
+  }
+
+  async unenrollUser(courseId: string, userId: string): Promise<CourseWithStats> {
+    try {
+      const response = await api.post<any>(`/courses/${courseId}/unenroll`, {
+        userId,
+      });
+      return transformCourse(response.data);
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || "Failed to unenroll user"
       );
     }
   }
