@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { gamificationService } from "@/services/gamification.service";
+import { courseService } from "@/services/course.service";
 import { useAuth } from "@/lib/auth-context";
+import { UserRole } from "@/types";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { LeaderboardPodium } from "@/components/ui/LeaderboardPodium";
 import { Badge } from "@/components/ui/Badge";
@@ -13,12 +15,39 @@ import { motion } from "framer-motion";
 export default function LeaderboardPage() {
   const { user } = useAuth();
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
   const [filter, setFilter] = useState<"all" | "week" | "month">("all");
   const [courseFilter, setCourseFilter] = useState<string>("");
+  const [loadingCourses, setLoadingCourses] = useState(true);
+
+  useEffect(() => {
+    loadCourses();
+  }, [user]);
 
   useEffect(() => {
     loadLeaderboard();
   }, [filter, courseFilter]);
+
+  const loadCourses = async () => {
+    if (!user) return;
+    
+    setLoadingCourses(true);
+    try {
+      let coursesData;
+      if (user.role === UserRole.ADMIN) {
+        coursesData = await courseService.getAllCourses();
+      } else if (user.role === UserRole.TA) {
+        coursesData = await courseService.getCoursesByTA(user.id);
+      } else {
+        coursesData = await courseService.getCoursesByStudent(user.id);
+      }
+      setCourses(coursesData);
+    } catch (error) {
+      console.error("Failed to load courses:", error);
+    } finally {
+      setLoadingCourses(false);
+    }
+  };
 
   const loadLeaderboard = async () => {
     try {
@@ -90,10 +119,14 @@ export default function LeaderboardPage() {
                   value={courseFilter}
                   onChange={(e) => setCourseFilter(e.target.value)}
                   className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-purple-500"
+                  disabled={loadingCourses}
                 >
                   <option value="">All Courses</option>
-                  <option value="course-1">Data Structures</option>
-                  <option value="course-2">OOP</option>
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.name} ({course.code})
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

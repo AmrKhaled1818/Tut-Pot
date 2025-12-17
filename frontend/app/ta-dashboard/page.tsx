@@ -120,28 +120,141 @@ export default function TADashboard() {
       const taCourses = await courseService.getCoursesByTA(user!.id);
       setCourses(taCourses);
 
-      // Fetch all sessions
-      const sessions = await sessionService.getAllSessions();
+      // Get course IDs for filtering
+      const courseIds = taCourses.map(c => c.id);
+
+      // Fetch sessions only from courses the TA is enrolled in
+      let allSessions: any[] = [];
+      for (const courseId of courseIds) {
+        try {
+          const courseSessions = await sessionService.getAllSessions(courseId);
+          allSessions = [...allSessions, ...courseSessions];
+        } catch (error) {
+          console.error(`Failed to load sessions for course ${courseId}:`, error);
+        }
+      }
       
-      // Fetch recent submissions from all sessions
+      // Fetch recent submissions from sessions in TA's courses
       try {
-        // Get all submissions and sort by most recent
-        const allSubmissions = await submissionService.getAllSubmissions();
+        const sessionIds = allSessions.map(s => s.id);
+        console.log(`TA Dashboard - Fetching submissions for ${sessionIds.length} sessions:`, sessionIds);
+        console.log(`TA Dashboard - User role: ${user?.role}, User ID: ${user?.id}`);
         
-        // Sort by submittedAt (most recent first) and take top 5
-        const recentSubs = allSubmissions
-          .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
-          .slice(0, 5);
-        setRecentSubmissions(recentSubs);
-      } catch (error) {
-        console.error("Failed to load recent submissions:", error);
+        if (sessionIds.length === 0) {
+          console.log("No sessions found for TA's courses");
+          setRecentSubmissions([]);
+        } else {
+          // Try using getAllSubmissions first (like admin might do), then filter by sessionIds
+          let allSubmissions: any[] = [];
+          
+          try {
+            // For TAs, try to get all submissions and filter by session IDs
+            const allSubs = await submissionService.getAllSubmissions();
+            console.log(`getAllSubmissions returned ${allSubs.length} total submissions`);
+            
+            // Filter to only include submissions from sessions in TA's courses
+            allSubmissions = allSubs.filter((sub: any) => 
+              sessionIds.includes(sub.sessionId)
+            );
+            console.log(`Filtered to ${allSubmissions.length} submissions from TA's sessions`);
+          } catch (getAllError: any) {
+            console.warn("getAllSubmissions failed, trying per-session approach:", getAllError);
+            // Fallback: Fetch submissions for each session individually
+            const allSubmissionsPromises = sessionIds.map(async (sessionId) => {
+              try {
+                const subs = await submissionService.getSubmissionsBySession(sessionId);
+                console.log(`Session ${sessionId}: Found ${subs.length} submissions`);
+                if (subs.length > 0) {
+                  console.log(`Sample submission:`, {
+                    id: subs[0].id,
+                    userId: subs[0].userId,
+                    hasUser: !!subs[0].user,
+                    userName: subs[0].user?.name,
+                  });
+                }
+                return subs;
+              } catch (error: any) {
+                console.error(`Failed to fetch submissions for session ${sessionId}:`, {
+                  error: error.message,
+                  response: error.response?.data,
+                  status: error.response?.status,
+                });
+                return [];
+              }
+            });
+            
+            const allSubmissionsArrays = await Promise.all(allSubmissionsPromises);
+            allSubmissions = allSubmissionsArrays.flat();
+          }
+          
+          console.log(`Total submissions found: ${allSubmissions.length}`);
+          
+          if (allSubmissions.length === 0) {
+            console.warn("No submissions found. Possible issues:");
+            console.warn("- No sessions in TA's courses");
+            console.warn("- Sessions exist but have no submissions");
+            console.warn("- Backend filtering by userId (should not happen for TAs)");
+            setRecentSubmissions([]);
+          } else {
+            // Group submissions by student and count submissions per student
+            const submissionsByStudent = new Map<string, { user: any; submissions: any[]; latestSubmission: any }>();
+            
+            allSubmissions.forEach((submission: any) => {
+              if (!submission || !submission.userId) {
+                console.warn("Invalid submission found:", submission);
+                return;
+              }
+              
+              const userId = submission.userId;
+              if (!submissionsByStudent.has(userId)) {
+                submissionsByStudent.set(userId, {
+                  user: submission.user || { id: userId, name: `Student ${userId.slice(0, 8)}` },
+                  submissions: [],
+                  latestSubmission: submission,
+                });
+              }
+              const studentData = submissionsByStudent.get(userId)!;
+              studentData.submissions.push(submission);
+              // Update latest submission if this one is more recent
+              if (new Date(submission.submittedAt) > new Date(studentData.latestSubmission.submittedAt)) {
+                studentData.latestSubmission = submission;
+              }
+            });
+          
+            console.log(`Grouped ${allSubmissions.length} submissions into ${submissionsByStudent.size} students`);
+            
+            // Convert to array and sort by most recent submission
+            const studentSubmissions = Array.from(submissionsByStudent.values())
+              .sort((a, b) => 
+                new Date(b.latestSubmission.submittedAt).getTime() - 
+                new Date(a.latestSubmission.submittedAt).getTime()
+              )
+              .slice(0, 5); // Top 5 students with most recent submissions
+            
+            console.log(`Displaying ${studentSubmissions.length} students with recent submissions:`, 
+              studentSubmissions.map(s => ({
+                name: s.user.name,
+                submissionCount: s.submissions.length,
+                latestDate: s.latestSubmission.submittedAt
+              }))
+            );
+            
+            setRecentSubmissions(studentSubmissions);
+          }
+        }
+      } catch (error: any) {
+        console.error("Failed to load recent submissions:", {
+          error: error.message,
+          response: error.response?.data,
+          stack: error.stack,
+        });
         setRecentSubmissions([]);
       }
 
-      // Get analytics from the first session if available
-      if (sessions.length > 0) {
+      // Get analytics from the first session in TA's courses if available
+      if (allSessions.length > 0) {
         try {
-          const sessionAnalytics = await analyticsService.getSessionAnalytics(sessions[0].id);
+          const sessionAnalytics = await analyticsService.getSessionAnalytics(allSessions[0].id);
           setAnalytics(sessionAnalytics);
 
           // Fetch question names for each question in analytics
@@ -278,11 +391,17 @@ export default function TADashboard() {
                   <div className="space-y-3">
                     <div className="flex items-center justify-between p-3 rounded-lg bg-white/5">
                       <span className="text-sm text-gray-400">Average Score</span>
-                      <span className="text-lg font-bold text-white">{analytics.averageScore?.toFixed(1) || 0}%</span>
+                      <span className="text-lg font-bold text-white">
+                        {analytics.averageScore ? `${analytics.averageScore.toFixed(1)}%` : "0%"}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between p-3 rounded-lg bg-white/5">
                       <span className="text-sm text-gray-400">Completion Rate</span>
-                      <span className="text-lg font-bold text-white">{analytics.completionRate?.toFixed(1) || 0}%</span>
+                      <span className="text-lg font-bold text-white">
+                        {analytics.completionRate 
+                          ? `${(analytics.completionRate * 100).toFixed(1)}%` 
+                          : "0%"}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -458,35 +577,60 @@ export default function TADashboard() {
               </div>
               <div className="space-y-3 max-h-[250px] overflow-y-auto">
                 {recentSubmissions.length > 0 ? (
-                  recentSubmissions.map((submission, idx) => (
-                    <div
-                      key={submission.id}
-                      className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10"
-                    >
-                      <div className="flex-1">
-                        <p className="text-sm font-medium text-white">Student Submission</p>
-                        <p className="text-xs text-gray-400 mt-1">{submission.language || "N/A"}</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${
-                          submission.status === "PASSED"
-                            ? "bg-success-green/20 text-success-green"
-                            : "bg-fail-red/20 text-fail-red"
-                        }`}>
-                          {submission.status === "PASSED" ? (
-                            <CheckCircle2 className="w-4 h-4" />
-                          ) : (
-                            <XCircle className="w-4 h-4" />
-                          )}
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm font-bold text-white">
-                            {submission.score}/{submission.maxScore}
+                  recentSubmissions.map((studentData: any, idx) => {
+                    const latest = studentData.latestSubmission;
+                    const submissionCount = studentData.submissions.length;
+                    return (
+                      <motion.div
+                        key={studentData.user.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.1 }}
+                        className="flex items-center justify-between p-3 rounded-lg bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
+                      >
+                        <div className="flex-1">
+                          <p className="text-sm font-medium text-white">
+                            {studentData.user.name || `Student ${studentData.user.id.slice(0, 8)}`}
                           </p>
+                          <div className="flex items-center gap-2 mt-1">
+                            <p className="text-xs text-gray-400">
+                              {submissionCount} {submissionCount === 1 ? 'submission' : 'submissions'}
+                            </p>
+                            {latest.submittedAt && (
+                              <p className="text-xs text-gray-500">
+                                • {new Date(latest.submittedAt).toLocaleDateString()}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  ))
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${
+                            latest.status === "PASSED" || latest.status === "CORRECT"
+                              ? "bg-success-green/20 text-success-green"
+                              : latest.status === "FAILED" || latest.status === "INCORRECT"
+                              ? "bg-fail-red/20 text-fail-red"
+                              : "bg-warning-yellow/20 text-warning-yellow"
+                          }`}>
+                            {latest.status === "PASSED" || latest.status === "CORRECT" ? (
+                              <CheckCircle2 className="w-4 h-4" />
+                            ) : latest.status === "FAILED" || latest.status === "INCORRECT" ? (
+                              <XCircle className="w-4 h-4" />
+                            ) : (
+                              <Activity className="w-4 h-4" />
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-white">
+                              {latest.score ?? 0}/{latest.maxScore ?? 0}
+                            </p>
+                            <p className="text-xs text-gray-400 capitalize">
+                              {latest.status?.toLowerCase() || "Pending"}
+                            </p>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  })
                 ) : (
                   <p className="text-gray-400 text-sm text-center py-4">No recent submissions</p>
                 )}

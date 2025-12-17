@@ -8,6 +8,11 @@ import api from "@/lib/api";
 
 // Helper to transform backend submission to frontend Submission
 const transformSubmission = (backendSubmission: any): Submission => {
+  // Log if user data is missing
+  if (!backendSubmission.user && backendSubmission.userId) {
+    console.warn(`Submission ${backendSubmission.id} missing user data for userId: ${backendSubmission.userId}`);
+  }
+  
   return {
     id: backendSubmission.id,
     questionId: backendSubmission.questionId,
@@ -34,6 +39,15 @@ const transformSubmission = (backendSubmission: any): Submission => {
       memoryUsed: tr.memoryUsed,
       error: tr.error,
     })),
+    // Include user information if available
+    user: backendSubmission.user ? {
+      id: backendSubmission.user.id,
+      email: backendSubmission.user.email,
+      name: backendSubmission.user.name,
+      role: backendSubmission.user.role,
+      avatar: backendSubmission.user.avatar,
+      createdAt: backendSubmission.user.createdAt ? new Date(backendSubmission.user.createdAt) : new Date(),
+    } : undefined,
   };
 };
 

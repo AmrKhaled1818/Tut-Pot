@@ -41,15 +41,18 @@ export class CoursesService {
   }
 
   async findAll(userId?: string, userRole?: UserRole): Promise<Course[]> {
-    // if (userRole === UserRole.STUDENT && userId) {
-    //   // Return courses where student is enrolled
-    //   return this.courseRepository
-    //     .createQueryBuilder('course')
-    //     .leftJoinAndSelect('course.enrolledUsers', 'user')
-    //     .leftJoinAndSelect('course.admin', 'admin')
-    //     .where('user.id = :userId', { userId })
-    //     .getMany();
-    // }
+    if (userRole === UserRole.STUDENT && userId) {
+      // Students see only courses where they are enrolled
+      const courses = await this.courseRepository
+        .createQueryBuilder('course')
+        .innerJoin('course.enrolledUsers', 'user', 'user.id = :userId', { userId })
+        .leftJoinAndSelect('course.enrolledUsers', 'enrolledUsers')
+        .leftJoinAndSelect('course.admin', 'admin')
+        .getMany();
+      
+      console.log(`Student ${userId} found ${courses.length} enrolled courses`);
+      return courses;
+    }
 
     if (userRole === UserRole.TA && userId) {
       // TAs see only courses where they are enrolled (assigned by admin)

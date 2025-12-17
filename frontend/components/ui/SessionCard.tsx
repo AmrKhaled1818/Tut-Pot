@@ -76,7 +76,8 @@ export const SessionCard: React.FC<SessionCardProps> = ({
           </span>
           <span className="flex items-center gap-1">
             <DocumentIcon size={16} color="currentColor" />
-            {(session as any).totalQuestions || 0} questions
+            {((session as any).totalQuestions ?? 
+              (session.sheets?.reduce((sum: number, sheet: any) => sum + (sheet.questionCount || 0), 0) ?? 0))} questions
           </span>
         </div>
         <span>{timeRemaining}</span>

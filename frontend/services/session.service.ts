@@ -35,6 +35,9 @@ const transformSession = (backendSession: any): Session => {
   // Transform sheets to include questionCount
   const transformedSheets = sheets.map(transformSheet);
 
+  // Calculate total questions from all sheets
+  const totalQuestions = transformedSheets.reduce((sum: number, sheet: any) => sum + (sheet.questionCount || 0), 0);
+
   // Ensure title is properly set - check if title exists and is not the ID
   let title = backendSession.title;
   
@@ -70,7 +73,12 @@ const transformSession = (backendSession: any): Session => {
       name: backendSession.course.name,
       code: backendSession.course.code,
     } : undefined,
-  } as Session & { course?: { id: string; name: string; code: string } };
+    // Add totalQuestions for display in SessionCard
+    totalQuestions,
+  } as Session & { 
+    course?: { id: string; name: string; code: string };
+    totalQuestions?: number;
+  };
 };
 
 class SessionService {
