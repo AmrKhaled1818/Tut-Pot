@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole } from "@/types";
@@ -28,7 +28,7 @@ interface SessionFormData {
   rules?: string;
 }
 
-export default function CreateSessionPage() {
+function CreateSessionPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
@@ -524,6 +524,18 @@ export default function CreateSessionPage() {
         </div>
       </div>
     </ProtectedRoute>
+  );
+}
+
+export default function CreateSessionPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-deep-navy flex items-center justify-center">
+        <div className="text-white text-xl">Loading...</div>
+      </div>
+    }>
+      <CreateSessionPageContent />
+    </Suspense>
   );
 }
 
