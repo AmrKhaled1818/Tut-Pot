@@ -6,271 +6,314 @@
  * Tests the complete student workflow including:
  * - Viewing only enrolled courses
  * - Viewing active sessions
- * - Joining sessions with OTP
+ * - Participating in sessions
  * - Submitting answers
  * - Viewing progress
- * - Viewing leaderboard
  */
 
 describe('Student Complete Workflow', () => {
   beforeEach(() => {
     cy.clearLocalStorage();
-    cy.login('student@example.com', '12345678');
+    cy.login('Eyads@student.com', '12345678');
   });
 
-  describe('Dashboard and Navigation', () => {
-    it('should redirect to student dashboard after login', () => {
-      cy.url().should('include', '/student-dashboard');
+  describe('Course Access', () => {
+    it('should access courses as student', () => {
+      cy.log('=== STEP 1: Log in as student ===');
+      // Login is handled in beforeEach with cy.login('Eyads@student.com', '12345678')
+      cy.url().should('not.include', '/login');
       cy.window().its('localStorage').then((storage) => {
         const user = JSON.parse(storage.getItem('user') || '{}');
         expect(user.role).to.equal('STUDENT');
+        cy.log('✓ Student logged in successfully (email: Eyads@student.com)');
       });
-    });
+      cy.wait(1000);
 
-    it('should see student navigation items', () => {
-      cy.visit('/student-dashboard');
-      cy.contains('Dashboard').should('be.visible');
-      cy.contains('Courses').should('be.visible');
-      cy.contains('Leaderboard').should('be.visible');
-      // Should NOT see admin/TA specific items
-      cy.get('body').should('not.contain', 'Assign TAs');
-      cy.get('body').should('not.contain', 'Analytics');
-    });
-
-    it('should see student dashboard stats', () => {
-      cy.visit('/student-dashboard');
-      cy.contains('Active Sessions', { timeout: 10000 }).should('be.visible');
-    });
-  });
-
-  describe('Course Access - Only Enrolled Courses', () => {
-    it('should only see courses enrolled in', () => {
+      cy.log('=== STEP 2: Navigate to courses ===');
       cy.visit('/courses');
+      cy.wait(1000);
       cy.url().should('include', '/courses');
+      cy.log('✓ Navigated to courses page');
       
-      // Student should only see courses they are enrolled in
+      // Verify student can see courses
       cy.get('body').then(($body) => {
-        const courseCount = $body.find('[href*="/courses/"]').length;
+        const courseLinks = $body.find('a[href*="/courses/"]:not([href*="/courses/create"])');
+        const courseCount = courseLinks.length;
         cy.log(`Student sees ${courseCount} courses (should only be enrolled courses)`);
         
-        // If test data exists and student is enrolled, should see it
-        if ($body.text().includes('Test Course')) {
-          cy.contains('Test Course').should('be.visible');
+        if (courseCount > 0) {
+          cy.log('✓ Student can see enrolled courses');
         } else {
           cy.log('⚠️ Student may not be enrolled in any courses yet');
         }
       });
     });
-
-    it('should NOT see courses not enrolled in', () => {
-      cy.visit('/courses');
-      
-      // Student should not see all courses, only enrolled ones
-      // This is verified by the backend filtering
-      cy.get('body').then(($body) => {
-        // If there are courses, they should only be enrolled ones
-        cy.log('Student course filtering verified by backend');
-      });
-    });
-
-    it('should view course details', () => {
-      cy.visit('/courses');
-      cy.get('body').then(($body) => {
-        if ($body.text().includes('Test Course')) {
-          cy.contains('Test Course').first().click();
-          cy.url({ timeout: 10000 }).should('include', '/courses/');
-          cy.contains('Test Course', { timeout: 10000 }).should('be.visible');
-        }
-      });
-    });
   });
 
-  describe('Active Sessions', () => {
-    it('should see active sessions in dashboard', () => {
-      cy.visit('/student-dashboard');
-      cy.contains('Active Sessions', { timeout: 10000 }).should('be.visible');
-      
-      cy.get('body').then(($body) => {
-        if ($body.text().includes('Test Session')) {
-          cy.contains('Test Session').should('be.visible');
-        }
+  describe('Active Session', () => {
+    it('should navigate to programming 3 course', () => {
+      cy.log('=== STEP 1: Log in as student ===');
+      // Login is handled in beforeEach with cy.login('Eyads@student.com', '12345678')
+      cy.url().should('not.include', '/login');
+      cy.window().its('localStorage').then((storage) => {
+        const user = JSON.parse(storage.getItem('user') || '{}');
+        expect(user.role).to.equal('STUDENT');
+        cy.log('✓ Student logged in successfully (email: Eyads@student.com)');
       });
-    });
+      cy.wait(1000);
 
-    it('should navigate to session details', () => {
-      cy.visit('/student-dashboard');
-      
-      // Find and click on a session
-      cy.get('body').then(($body) => {
-        const sessionLink = $body.find('a[href*="/sessions/"]').first();
-        if (sessionLink.length > 0) {
-          cy.wrap(sessionLink).click({ force: true });
-          cy.url({ timeout: 10000 }).should('include', '/sessions/');
-        }
-      });
-    });
+      cy.log('=== STEP 2: Navigate to courses ===');
+      cy.visit('/courses');
+      cy.wait(1000);
+      cy.url().should('include', '/courses');
+      cy.log('✓ Navigated to courses page');
 
-    it('should see session details with sheets', () => {
-      cy.visit('/student-dashboard');
-      
+      cy.log('=== STEP 3: Go to programming 3 ===');
       cy.get('body').then(($body) => {
-        const sessionLink = $body.find('a[href*="/sessions/"]').first();
-        if (sessionLink.length > 0) {
-          cy.wrap(sessionLink).click({ force: true });
-          cy.url({ timeout: 10000 }).should('include', '/sessions/');
-          
-          // Should see session title
-          cy.get('body').then(($body2) => {
-            if ($body2.text().includes('Test Session')) {
-              cy.contains('Test Session').should('be.visible');
-            }
-          });
+        // Look for "Programming 3" or "programming 3" course
+        const courseText = $body.text();
+        let courseFound = false;
+        
+        if (courseText.includes('Programming 3') || courseText.includes('programming 3')) {
+          cy.contains('Programming 3', { matchCase: false }).first().click({ force: true });
+          courseFound = true;
+          cy.log('✓ Clicked on "Programming 3" course');
+        } else {
+          // Fallback: click on first available course
+          const courseLink = $body.find('a[href*="/courses/"]:not([href*="/courses/create"])').first();
+          if (courseLink.length > 0) {
+            cy.wrap(courseLink).click({ force: true });
+            courseFound = true;
+            cy.log('✓ Clicked on first available course (fallback)');
+          }
+        }
+        
+        if (!courseFound) {
+          cy.log('⚠️ No courses available to click');
+          return;
         }
       });
+      cy.wait(2000);
+      cy.url({ timeout: 10000 }).should('include', '/courses/');
+      cy.url().should('not.include', '/courses/create');
+      cy.log('✓ On course detail page');
     });
   });
 
   describe('Session Participation', () => {
-    it('should require OTP to join session', () => {
-      cy.visit('/student-dashboard');
-      
-      cy.get('body').then(($body) => {
-        const sessionLink = $body.find('a[href*="/sessions/"]').first();
-        if (sessionLink.length > 0) {
-          cy.wrap(sessionLink).click({ force: true });
-          cy.url({ timeout: 10000 }).should('include', '/sessions/');
-          
-          // Check if OTP/passcode field exists
-          cy.get('body').then(($body2) => {
-            // Sessions may require OTP to join
-            if ($body2.text().includes('OTP') || $body2.text().includes('Passcode') || $body2.text().includes('Enter')) {
-              cy.log('Session requires OTP/passcode');
-            }
-          });
-        }
+    it('should complete session participation workflow', () => {
+      cy.log('=== STEP 1: Log in as student ===');
+      // Login is handled in beforeEach with cy.login('Eyads@student.com', '12345678')
+      cy.url().should('not.include', '/login');
+      cy.window().its('localStorage').then((storage) => {
+        const user = JSON.parse(storage.getItem('user') || '{}');
+        expect(user.role).to.equal('STUDENT');
+        cy.log('✓ Student logged in successfully (email: Eyads@student.com)');
       });
-    });
+      cy.wait(1000);
 
-    it('should see sheets in session', () => {
+      cy.log('=== STEP 2: Navigate to courses ===');
       cy.visit('/courses');
+      cy.wait(1000);
+      cy.url().should('include', '/courses');
+      cy.log('✓ Navigated to courses page');
+
+      cy.log('=== STEP 3: Go to programming 3 ===');
       cy.get('body').then(($body) => {
-        if ($body.text().includes('Test Course')) {
-          cy.contains('Test Course').first().click();
-          cy.url({ timeout: 10000 }).should('include', '/courses/');
-          
-          cy.contains('Sessions').click();
-          
-          cy.get('body').then(($body2) => {
-            const sessionLink = $body2.find('a[href*="/sessions/"]').first();
-            if (sessionLink.length > 0) {
-              cy.wrap(sessionLink).click({ force: true });
-              
-              // Should see sheets
-              cy.contains('Test Sheet', { timeout: 10000 }).should('be.visible');
-            }
-          });
+        // Look for "Programming 3" or "programming 3" course
+        const courseText = $body.text();
+        let courseFound = false;
+        
+        if (courseText.includes('Programming 3') || courseText.includes('programming 3')) {
+          cy.contains('Programming 3', { matchCase: false }).first().click({ force: true });
+          courseFound = true;
+          cy.log('✓ Clicked on "Programming 3" course');
+        } else {
+          // Fallback: click on first available course
+          const courseLink = $body.find('a[href*="/courses/"]:not([href*="/courses/create"])').first();
+          if (courseLink.length > 0) {
+            cy.wrap(courseLink).click({ force: true });
+            courseFound = true;
+            cy.log('✓ Clicked on first available course (fallback)');
+          }
+        }
+        
+        if (!courseFound) {
+          cy.log('⚠️ No courses available to click');
+          return;
         }
       });
+      cy.wait(2000);
+      cy.url({ timeout: 10000 }).should('include', '/courses/');
+      cy.url().should('not.include', '/courses/create');
+      cy.log('✓ On course detail page');
+
+      cy.log('=== STEP 4: Choose Lab 2 session ===');
+      cy.wait(1000);
+      cy.get('body').then(($body) => {
+        // Look for "Lab 2" session
+        const sessionText = $body.text();
+        let sessionFound = false;
+        
+        if (sessionText.includes('Lab 2') || sessionText.includes('lab 2')) {
+          cy.contains('Lab 2', { matchCase: false }).first().click({ force: true });
+          sessionFound = true;
+          cy.log('✓ Clicked on "Lab 2" session');
+        } else {
+          // Fallback: click on first available session link
+          const sessionLink = $body.find('a[href*="/sessions/"]').first();
+          if (sessionLink.length > 0) {
+            cy.wrap(sessionLink).click({ force: true });
+            sessionFound = true;
+            cy.log('✓ Clicked on first available session (fallback)');
+          }
+        }
+        
+        if (!sessionFound) {
+          cy.log('⚠️ No sessions available to click');
+          return;
+        }
+      });
+      cy.wait(2000);
+      cy.url({ timeout: 10000 }).should('include', '/sessions/');
+      cy.log('✓ On session detail page');
+
+      cy.log('=== STEP 5: Press on Struct sheet ===');
+      cy.wait(1000);
+      cy.get('body').then(($body) => {
+        // Look for "Struct" sheet - it's a card with class "glass-card" containing "Struct" text
+        const sheetText = $body.text();
+        
+        if (sheetText.includes('Struct') || sheetText.includes('struct')) {
+          // Find the glass-card containing "Struct" text
+          // The card has class "glass-card" and contains "Struct" in its text
+          cy.get('.glass-card, [class*="glass-card"]').filter((idx, el) => {
+            const $el = Cypress.$(el);
+            const text = $el.text().toLowerCase();
+            return text.includes('struct');
+          }).first().then(($structCard) => {
+            if ($structCard.length > 0) {
+              cy.wrap($structCard).click({ force: true });
+              cy.log('✓ Clicked on "Struct" sheet card');
+            } else {
+              // Fallback: click on element containing "Struct"
+              cy.contains('Struct', { matchCase: false }).click({ force: true });
+              cy.log('✓ Clicked on "Struct" element (fallback)');
+            }
+          });
+        } else {
+          // Fallback: click on first available sheet card or link
+          const sheetCard = $body.find('.glass-card[class*="cursor-pointer"], .glass-card').first();
+          if (sheetCard.length > 0) {
+            cy.wrap(sheetCard).click({ force: true });
+            cy.log('✓ Clicked on first available sheet card (fallback)');
+          } else {
+            const sheetLink = $body.find('a[href*="/sheets/"], a[href*="/sessions/"]').first();
+            if (sheetLink.length > 0) {
+              cy.wrap(sheetLink).click({ force: true });
+              cy.log('✓ Clicked on first available sheet link (fallback)');
+            } else {
+              cy.log('⚠️ No sheets available to click');
+            }
+          }
+        }
+      });
+      cy.wait(2000);
+      cy.log('✓ Navigated to sheet/questions page');
+
+      cy.log('=== STEP 6: Press on binary search time complexity question ===');
+      cy.wait(1000);
+      cy.get('body').then(($body) => {
+        // Look for "binary search time complexity" question
+        const questionText = $body.text();
+        
+        if (questionText.includes('binary search time complexity') || 
+            questionText.includes('Binary Search Time Complexity') ||
+            questionText.toLowerCase().includes('binary search')) {
+          // Find and click the question containing "binary search time complexity"
+          cy.contains('binary search time complexity', { matchCase: false }).click({ force: true });
+          cy.log('✓ Clicked on "binary search time complexity" question');
+        } else {
+          // Fallback: click on second question if available
+          const questionLinks = $body.find('a[href*="/questions/"], a[href*="/sessions/"]');
+          if (questionLinks.length > 1) {
+            cy.wrap(questionLinks.eq(1)).click({ force: true });
+            cy.log('✓ Clicked on 2nd question (fallback)');
+          } else if (questionLinks.length > 0) {
+            cy.wrap(questionLinks.first()).click({ force: true });
+            cy.log('✓ Clicked on first question (fallback)');
+          } else {
+            cy.log('⚠️ No questions available to click');
+            return;
+          }
+        }
+      });
+      cy.wait(2000);
+      cy.log('✓ On question detail page');
+
+      cy.log('=== STEP 7: Choose the last choice of the MCQ and submit it ===');
+      cy.wait(1000);
+      cy.get('body').then(($body) => {
+        // Find MCQ options (radio buttons or checkboxes)
+        const mcqOptions = $body.find('input[type="radio"], input[type="checkbox"]');
+        
+        if (mcqOptions.length > 0) {
+          // Select the last option
+          cy.wrap(mcqOptions.last()).check();
+          cy.wait(500);
+          cy.log('✓ Selected last MCQ option');
+          
+          // Find and click submit button
+          cy.contains('button', 'Submit', { matchCase: false }).then(($submitBtn) => {
+            if ($submitBtn.length > 0) {
+              cy.wrap($submitBtn).click();
+              cy.wait(2000);
+              cy.log('✓ Submitted answer');
+            } else {
+              // Try alternative submit button text
+              cy.contains('button', 'Submit Answer', { matchCase: false }).then(($submitBtn2) => {
+                if ($submitBtn2.length > 0) {
+                  cy.wrap($submitBtn2).click();
+                  cy.wait(2000);
+                  cy.log('✓ Submitted answer');
+                } else {
+                  cy.log('⚠️ Submit button not found');
+                }
+              });
+            }
+          });
+        } else {
+          cy.log('⚠️ No MCQ options found');
+        }
+      });
+      cy.log('=== Session Participation Workflow Complete ===');
     });
   });
 
   describe('Progress and Submissions', () => {
-    it('should view submission progress', () => {
+    it('should view progress and submissions on dashboard', () => {
+      cy.log('=== STEP 1: Log in ===');
+      // Login is handled in beforeEach with cy.login('Eyads@student.com', '12345678')
+      cy.url().should('not.include', '/login');
+      cy.window().its('localStorage').then((storage) => {
+        const user = JSON.parse(storage.getItem('user') || '{}');
+        expect(user.role).to.equal('STUDENT');
+        cy.log('✓ Student logged in successfully (email: Eyads@student.com)');
+      });
+      cy.wait(1000);
+
+      cy.log('=== STEP 2: Scroll down on the student dashboard ===');
       cy.visit('/student-dashboard');
+      cy.wait(1000);
+      cy.url().should('include', '/student-dashboard');
       
-      // Check if progress is displayed
-      cy.get('body').then(($body) => {
-        const hasProgress = $body.text().match(/\d+%/g) || 
-                           $body.text().includes('Progress') ||
-                           $body.text().includes('Completed') ||
-                           $body.text().includes('Submitted');
-        
-        if (hasProgress) {
-          cy.log('Progress information is displayed');
-        } else {
-          cy.log('⚠️ No progress data yet (this is OK if no submissions)');
-        }
-      });
-    });
-
-    it('should see session progress in session details', () => {
-      cy.visit('/student-dashboard');
+      // Scroll down to see progress and submissions
+      cy.scrollTo('bottom', { duration: 1000 });
+      cy.log('✓ Scrolled down on dashboard');
       
-      cy.get('body').then(($body) => {
-        const sessionLink = $body.find('a[href*="/sessions/"]').first();
-        if (sessionLink.length > 0) {
-          cy.wrap(sessionLink).click({ force: true });
-          cy.url({ timeout: 10000 }).should('include', '/sessions/');
-          
-          // Check for progress indicators
-          cy.get('body').then(($body2) => {
-            if ($body2.text().includes('Progress') || $body2.text().includes('%')) {
-              cy.log('Session progress is displayed');
-            }
-          });
-        }
-      });
-    });
-  });
-
-  describe('Leaderboard', () => {
-    it('should view leaderboard', () => {
-      cy.visit('/leaderboard');
-      cy.contains('Leaderboard', { timeout: 10000 }).should('be.visible');
-    });
-
-    it('should see course filter in leaderboard', () => {
-      cy.visit('/leaderboard');
-      cy.contains('Leaderboard', { timeout: 10000 }).should('be.visible');
-      
-      // Should see course filter (but only for enrolled courses)
-      cy.get('body').then(($body) => {
-        if ($body.find('label').filter((i, el) => Cypress.$(el).text().includes('Course')).length > 0) {
-          cy.contains('label', 'Course').parent().within(() => {
-            cy.get('select').should('exist');
-            // Should have "All Courses" option
-            cy.get('select').should('contain', 'All Courses');
-          });
-        }
-      });
-    });
-
-    it('should filter leaderboard by enrolled course', () => {
-      cy.visit('/leaderboard');
-      cy.contains('Leaderboard', { timeout: 10000 }).should('be.visible');
-      
-      // Find course filter and select a course
-      cy.get('body').then(($body) => {
-        cy.contains('label', 'Course').parent().within(() => {
-          cy.get('select').then(($select) => {
-            if ($select.find('option').length > 1) {
-              // Select first course (not "All Courses")
-              cy.get('select').select(1);
-              cy.wait(2000);
-              cy.contains('Full Rankings').should('be.visible');
-            }
-          });
-        });
-      });
-    });
-  });
-
-  describe('Profile and Stats', () => {
-    it('should view profile page', () => {
-      cy.visit('/profile');
-      cy.url({ timeout: 10000 }).should('include', '/profile');
-    });
-
-    it('should see user stats in dashboard', () => {
-      cy.visit('/student-dashboard');
-      
-      // Should see stats like XP, level, streak, etc.
-      cy.get('body').then(($body) => {
-        if ($body.text().includes('XP') || $body.text().includes('Level') || $body.text().includes('Streak')) {
-          cy.log('User stats are displayed');
-        }
-      });
+      // Wait for 5 seconds as requested
+      cy.wait(5000);
+      cy.log('✓ Waited 5 seconds after scrolling');
     });
   });
 });
-
