@@ -5,6 +5,7 @@ import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole } from "@/types";
 import { analyticsService } from "@/services/analytics.service";
 import { sessionService } from "@/services/session.service";
+import { questionService } from "@/services/question.service";
 import { useAuth } from "@/lib/auth-context";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { motion } from "framer-motion";
@@ -71,8 +72,26 @@ export default function AnalyticsPage() {
           analyticsService.getSessionAnalytics(selectedSession),
         ]);
 
+      // Fetch question names for each question in analytics
+      const questionAnalyticsWithNames = await Promise.all(
+        qAnalytics.map(async (qa: any) => {
+          try {
+            const question = await questionService.getQuestionById(qa.questionId);
+            return {
+              ...qa,
+              questionName: question?.title || `Question ${qa.questionId.slice(0, 8)}`,
+            };
+          } catch (error) {
+            return {
+              ...qa,
+              questionName: `Question ${qa.questionId.slice(0, 8)}`,
+            };
+          }
+        })
+      );
+
       setParticipationData(participation);
-      setQuestionAnalytics(qAnalytics);
+      setQuestionAnalytics(questionAnalyticsWithNames);
       setTimeToSolve(timeData);
       setHeatmapData(heatmap);
       setTopStudents(top);
@@ -84,18 +103,34 @@ export default function AnalyticsPage() {
 
   return (
     <ProtectedRoute allowedRoles={[UserRole.TA, UserRole.ADMIN]}>
-      <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
-        <div className="max-w-7xl mx-auto space-y-6">
+      <div className="min-h-screen bg-deep-navy p-4 md:p-6 lg:p-8 relative overflow-hidden">
+        {/* Background gradient effects */}
+        <div className="fixed inset-0 -z-10">
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary-start/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-primary-end/10 rounded-full blur-3xl" />
+        </div>
+        
+        <div className="max-w-7xl mx-auto space-y-6 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <h1 className="text-4xl font-bold text-white mb-2">Analytics</h1>
-            <p className="text-gray-400">View detailed session analytics</p>
+            <h1 className="text-4xl md:text-5xl font-bold text-white mb-2 bg-gradient-to-r from-primary-start to-primary-end bg-clip-text text-transparent">
+              Analytics
+            </h1>
+            <p className="text-gray-400 text-lg">View detailed session analytics</p>
           </motion.div>
 
           {/* Session Selector */}
-          <GlassCard className="p-4">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="glass-card rounded-2xl p-4 md:p-6 backdrop-blur-xl border border-white/10"
+            style={{
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+            }}
+          >
             <label className="block text-sm font-medium text-gray-300 mb-2">
               Select Session
             </label>
@@ -110,50 +145,71 @@ export default function AnalyticsPage() {
                 </option>
               ))}
             </select>
-          </GlassCard>
+          </motion.div>
 
           {sessionAnalytics && (
             <>
               {/* Summary Stats */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
                 {[
                   {
                     label: "Total Submissions",
                     value: sessionAnalytics.totalSubmissions,
+                    gradient: "from-primary-start/20 to-primary-end/20",
                   },
                   {
                     label: "Participants",
                     value: sessionAnalytics.uniqueParticipants,
+                    gradient: "from-electric-blue/20 to-primary-start/20",
                   },
                   {
                     label: "Average Score",
                     value: `${sessionAnalytics.averageScore.toFixed(1)}%`,
+                    gradient: "from-success-green/20 to-electric-blue/20",
                   },
                   {
                     label: "Completion Rate",
                     value: `${sessionAnalytics.completionRate.toFixed(1)}%`,
+                    gradient: "from-primary-end/20 to-electric-blue/20",
                   },
                 ].map((stat, idx) => (
                   <motion.div
                     key={idx}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.1 }}
+                    className="glass-card rounded-2xl p-6 backdrop-blur-xl border border-white/10"
+                    style={{
+                      boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+                    }}
+                    whileHover={{ 
+                      y: -8,
+                      boxShadow: "0 16px 48px rgba(124, 91, 255, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.1) inset",
+                      transition: { duration: 0.3 }
+                    }}
                   >
-                    <GlassCard className="p-6">
+                    <div className={`p-3 rounded-xl bg-gradient-to-br ${stat.gradient} w-fit mb-4`}>
                       <div className="text-sm text-gray-400 mb-2">
                         {stat.label}
                       </div>
                       <div className="text-3xl font-bold text-white">
                         {stat.value}
                       </div>
-                    </GlassCard>
+                    </div>
                   </motion.div>
                 ))}
               </div>
 
               {/* Participation Chart */}
-              <GlassCard className="p-6">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 }}
+                className="glass-card rounded-2xl p-6 md:p-8 backdrop-blur-xl border border-white/10"
+                style={{
+                  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+                }}
+              >
                 <h2 className="text-2xl font-bold text-white mb-4">
                   Participation Over Time
                 </h2>
@@ -190,11 +246,19 @@ export default function AnalyticsPage() {
                     />
                   </AreaChart>
                 </ResponsiveContainer>
-              </GlassCard>
+              </motion.div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Question Accuracy */}
-                <GlassCard className="p-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.3 }}
+                  className="glass-card rounded-2xl p-6 md:p-8 backdrop-blur-xl border border-white/10"
+                  style={{
+                    boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+                  }}
+                >
                   <h2 className="text-2xl font-bold text-white mb-4">
                     Accuracy by Question
                   </h2>
@@ -202,9 +266,12 @@ export default function AnalyticsPage() {
                     <BarChart data={questionAnalytics}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
                       <XAxis
-                        dataKey="questionId"
+                        dataKey="questionName"
                         stroke="#9CA3AF"
                         tick={{ fontSize: 10 }}
+                        angle={-45}
+                        textAnchor="end"
+                        height={80}
                       />
                       <YAxis stroke="#9CA3AF" />
                       <Tooltip
@@ -213,14 +280,27 @@ export default function AnalyticsPage() {
                           border: "1px solid #374151",
                           borderRadius: "8px",
                         }}
+                        formatter={(value: any, name: string, props: any) => [
+                          `${value}%`,
+                          "Accuracy",
+                        ]}
+                        labelFormatter={(label) => `Question: ${label}`}
                       />
-                      <Bar dataKey="accuracy" fill="#7C5BFF" />
+                      <Bar dataKey="accuracy" fill="#7C5BFF" radius={[8, 8, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
-                </GlassCard>
+                </motion.div>
 
                 {/* Time to Solve */}
-                <GlassCard className="p-6">
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.4 }}
+                  className="glass-card rounded-2xl p-6 md:p-8 backdrop-blur-xl border border-white/10"
+                  style={{
+                    boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+                  }}
+                >
                   <h2 className="text-2xl font-bold text-white mb-4">
                     Time to Solve
                   </h2>
@@ -253,11 +333,19 @@ export default function AnalyticsPage() {
                       />
                     </ComposedChart>
                   </ResponsiveContainer>
-                </GlassCard>
+                </motion.div>
               </div>
 
               {/* Top Students */}
-              <GlassCard className="p-6">
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                className="glass-card rounded-2xl p-6 md:p-8 backdrop-blur-xl border border-white/10"
+                style={{
+                  boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+                }}
+              >
                 <h2 className="text-2xl font-bold text-white mb-4">
                   Top Students
                 </h2>
@@ -268,7 +356,7 @@ export default function AnalyticsPage() {
                       initial={{ opacity: 0, x: -20 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: idx * 0.1 }}
-                      className="flex items-center justify-between p-4 rounded-lg bg-white/5 border border-white/10"
+                      className="flex items-center justify-between p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all"
                     >
                       <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-full bg-gradient-primary flex items-center justify-center font-bold text-white">
@@ -294,7 +382,7 @@ export default function AnalyticsPage() {
                     </motion.div>
                   ))}
                 </div>
-              </GlassCard>
+              </motion.div>
             </>
           )}
         </div>

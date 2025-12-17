@@ -37,18 +37,34 @@ export default function LeaderboardPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-deep-navy p-6 lg:p-8">
-        <div className="max-w-7xl mx-auto space-y-6">
+      <div className="min-h-screen bg-deep-navy p-4 md:p-6 lg:p-8 relative overflow-hidden">
+        {/* Background gradient effects */}
+        <div className="fixed inset-0 -z-10">
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-primary-start/10 rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-primary-end/10 rounded-full blur-3xl" />
+        </div>
+        
+        <div className="max-w-7xl mx-auto space-y-6 relative z-10">
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <h1 className="text-4xl font-bold text-white mb-2">Leaderboard</h1>
-            <p className="text-gray-400">Top performers on the platform</p>
+            <h1 className="text-4xl md:text-5xl font-bold text-white mb-2 bg-gradient-to-r from-primary-start to-primary-end bg-clip-text text-transparent">
+              Leaderboard
+            </h1>
+            <p className="text-gray-400 text-lg">Top performers on the platform</p>
           </motion.div>
 
           {/* Filters */}
-          <GlassCard className="p-4">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="glass-card rounded-2xl p-4 md:p-6 backdrop-blur-xl border border-white/10"
+            style={{
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+            }}
+          >
             <div className="flex flex-wrap gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-300 mb-2">
@@ -81,17 +97,30 @@ export default function LeaderboardPage() {
                 </select>
               </div>
             </div>
-          </GlassCard>
+          </motion.div>
 
           {/* Top 3 Podium */}
           {topThree.length >= 3 && (
-            <div className="py-8">
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="py-8"
+            >
               <LeaderboardPodium topThree={topThree} />
-            </div>
+            </motion.div>
           )}
 
           {/* Rest of Leaderboard */}
-          <GlassCard className="p-6">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="glass-card rounded-2xl p-6 md:p-8 backdrop-blur-xl border border-white/10"
+            style={{
+              boxShadow: "0 8px 32px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.05) inset",
+            }}
+          >
             <h2 className="text-2xl font-bold text-white mb-4">
               Full Rankings
             </h2>
@@ -104,10 +133,10 @@ export default function LeaderboardPage() {
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.05 }}
-                    className={`flex items-center justify-between p-4 rounded-lg border transition-all ${
+                    className={`flex items-center justify-between p-4 rounded-xl border transition-all ${
                       isCurrentUser
-                        ? "bg-purple-500/20 border-purple-500/50"
-                        : "bg-white/5 border-white/10"
+                        ? "bg-gradient-to-r from-primary-start/20 to-primary-end/20 border-primary-start/50 shadow-lg shadow-primary-start/10"
+                        : "bg-white/5 border-white/10 hover:bg-white/10"
                     }`}
                   >
                     <div className="flex items-center gap-4">
@@ -160,7 +189,7 @@ export default function LeaderboardPage() {
                 );
               })}
             </div>
-          </GlassCard>
+          </motion.div>
         </div>
       </div>
     </ProtectedRoute>

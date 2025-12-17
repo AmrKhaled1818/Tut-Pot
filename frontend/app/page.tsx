@@ -12,7 +12,7 @@ export default function HomePage() {
     if (!loading) {
       if (isAuthenticated && user) {
         if (user.role === "STUDENT") {
-          router.push("/student-dashboard");
+          router.push("/dashboard");
         } else {
           router.push("/ta-dashboard");
         }
