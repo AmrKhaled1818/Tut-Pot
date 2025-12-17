@@ -120,33 +120,52 @@ export default function TADashboard() {
       const taCourses = await courseService.getCoursesByTA(user!.id);
       setCourses(taCourses);
 
+      // Fetch all sessions
       const sessions = await sessionService.getAllSessions();
+      
+      // Fetch recent submissions from all sessions
+      try {
+        // Get all submissions and sort by most recent
+        const allSubmissions = await submissionService.getAllSubmissions();
+        
+        // Sort by submittedAt (most recent first) and take top 5
+        const recentSubs = allSubmissions
+          .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime())
+          .slice(0, 5);
+        setRecentSubmissions(recentSubs);
+      } catch (error) {
+        console.error("Failed to load recent submissions:", error);
+        setRecentSubmissions([]);
+      }
+
+      // Get analytics from the first session if available
       if (sessions.length > 0) {
-        const submissions = await submissionService.getSubmissionsBySession(sessions[0].id);
-        setRecentSubmissions(submissions.slice(0, 5));
+        try {
+          const sessionAnalytics = await analyticsService.getSessionAnalytics(sessions[0].id);
+          setAnalytics(sessionAnalytics);
 
-        const sessionAnalytics = await analyticsService.getSessionAnalytics(sessions[0].id);
-        setAnalytics(sessionAnalytics);
+          // Fetch question names for each question in analytics
+          const questionAnalyticsWithNames = await Promise.all(
+            (sessionAnalytics.questionAnalytics || []).map(async (qa: any) => {
+              try {
+                const question = await questionService.getQuestionById(qa.questionId);
+                return {
+                  ...qa,
+                  questionName: question?.title || `Question ${qa.questionId.slice(0, 8)}`,
+                };
+              } catch (error) {
+                return {
+                  ...qa,
+                  questionName: `Question ${qa.questionId.slice(0, 8)}`,
+                };
+              }
+            })
+          );
 
-        // Fetch question names for each question in analytics
-        const questionAnalyticsWithNames = await Promise.all(
-          (sessionAnalytics.questionAnalytics || []).map(async (qa: any) => {
-            try {
-              const question = await questionService.getQuestionById(qa.questionId);
-              return {
-                ...qa,
-                questionName: question?.title || `Question ${qa.questionId.slice(0, 8)}`,
-              };
-            } catch (error) {
-              return {
-                ...qa,
-                questionName: `Question ${qa.questionId.slice(0, 8)}`,
-              };
-            }
-          })
-        );
-
-        setQuestionAnalytics(questionAnalyticsWithNames);
+          setQuestionAnalytics(questionAnalyticsWithNames);
+        } catch (error) {
+          console.error("Failed to load analytics:", error);
+        }
       }
     } catch (error) {
       console.error("Failed to load dashboard data:", error);

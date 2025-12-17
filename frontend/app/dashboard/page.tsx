@@ -311,9 +311,11 @@ export default function ModernDashboard() {
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex-1">
-                          <p className="text-sm font-medium text-white">{session.name || `Session ${session.id}`}</p>
+                          <p className="text-sm font-medium text-white">
+                            {(session as any).title || `Session ${session.id.substring(0, 8)}`}
+                          </p>
                           <p className="text-xs text-gray-400 mt-1">
-                            {session.courseName || "Course"}
+                            {(session as any).course?.name || "Course"}
                           </p>
                         </div>
                         <ArrowRight className="w-4 h-4 text-gray-400" />

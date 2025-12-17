@@ -60,7 +60,7 @@ export class CoursesService {
   async getCoursesByTA(taId: string): Promise<Course[]> {
     return this.courseRepository.find({
       where: { adminId: taId },
-      relations: ['enrolledUsers'],
+      relations: ['enrolledUsers', 'sessions'],
     });
   }
 

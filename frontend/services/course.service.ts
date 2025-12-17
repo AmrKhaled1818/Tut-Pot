@@ -10,12 +10,15 @@ const transformCourse = (backendCourse: any): CourseWithStats => {
   const studentCount = enrolledUsers.filter((u: any) => u.role === "STUDENT").length;
   const taCount = enrolledUsers.filter((u: any) => u.role === "TA").length;
   
-  // Calculate active sessions
+  // Calculate active sessions based on current time (regardless of stored status)
   const now = new Date();
   const activeSessionsCount = sessions.filter((s: any) => {
+    if (!s.opensAt || !s.closesAt) return false;
     const opensAt = new Date(s.opensAt);
     const closesAt = new Date(s.closesAt);
-    return opensAt <= now && closesAt >= now && s.status === "ACTIVE";
+    // Session is active if current time is between opensAt and closesAt
+    // and status is not DRAFT or CLOSED
+    return opensAt <= now && closesAt >= now && s.status !== "DRAFT" && s.status !== "CLOSED";
   }).length;
 
   return {
