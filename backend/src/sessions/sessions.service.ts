@@ -139,7 +139,10 @@ export class SessionsService {
       session.sheets = sheets;
     }
 
-    return this.sessionRepository.save(session);
+    await this.sessionRepository.save(session);
+    
+    // Return the updated session with all relations
+    return this.findOne(id);
   }
 
   async publish(id: string): Promise<Session> {
