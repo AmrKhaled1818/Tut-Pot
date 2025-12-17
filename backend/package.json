@@ -1,23 +1,54 @@
 {
   "name": "backend",
   "version": "0.0.1",
-  "description": "",
+  "description": "TutPot Backend - NestJS API with PostgreSQL",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "build": "node ./node_modules/@nestjs/cli/bin/nest.js build",
+    "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "node ./node_modules/@nestjs/cli/bin/nest.js start",
-    "start:dev": "node ./node_modules/@nestjs/cli/bin/nest.js start --watch",
-    "start:debug": "node ./node_modules/@nestjs/cli/bin/nest.js start --debug --watch",
+    "start": "nest start",
+    "start:dev": "nest start --watch",
+    "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "node ./node_modules/eslint/bin/eslint.js \"{src,apps,libs,test}/**/*.ts\" --fix",
-    "test": "node ./node_modules/jest/bin/jest.js",
-    "test:watch": "node ./node_modules/jest/bin/jest.js --watch",
-    "test:cov": "node ./node_modules/jest/bin/jest.js --coverage",
-    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register ./node_modules/jest/bin/jest.js --runInBand",
-    "test:e2e": "node ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
+    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/jest/bin/jest.js --runInBand",
+    "test:unit": "jest --testPathPattern=\"test/unit\"",
+    "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:e2e:watch": "jest --config ./test/jest-e2e.json --watch",
+    "test:e2e:coverage": "jest --config ./test/jest-e2e.json --coverage",
+    "test:e2e:auth": "jest --config ./test/jest-e2e.json --testPathPatterns=auth.e2e",
+    "test:e2e:courses": "jest --config ./test/jest-e2e.json --testPathPatterns=courses.e2e",
+    "test:e2e:sheets": "jest --config ./test/jest-e2e.json --testPathPatterns=sheets.e2e",
+    "test:e2e:questions": "jest --config ./test/jest-e2e.json --testPathPatterns=questions.e2e",
+    "test:e2e:sessions": "jest --config ./test/jest-e2e.json --testPathPatterns=sessions.e2e",
+    "test:e2e:submissions": "jest --config ./test/jest-e2e.json --testPathPatterns=submissions.e2e",
+    "test:e2e:analytics": "jest --config ./test/jest-e2e.json --testPathPatterns=analytics.e2e",
+    "test:e2e:workflows": "jest --config ./test/jest-e2e.json --testPathPatterns=workflows",
+    "test:e2e:student": "jest --config ./test/jest-e2e.json --testPathPatterns=student-journey",
+    "test:e2e:ta": "jest --config ./test/jest-e2e.json --testPathPatterns=ta-workflow",
+    "test:e2e:admin": "jest --config ./test/jest-e2e.json --testPathPatterns=admin-workflow",
+    "test:integration": "jest --config test/integration/jest-integration.json",
+    "test:integration:watch": "jest --config test/integration/jest-integration.json --watch",
+    "test:integration:coverage": "jest --config test/integration/jest-integration.json --coverage",
+    "test:integration:auth": "jest --config test/integration/jest-integration.json --testPathPattern=auth",
+    "test:integration:courses": "jest --config test/integration/jest-integration.json --testPathPattern=courses",
+    "test:integration:questions": "jest --config test/integration/jest-integration.json --testPathPattern=questions",
+    "test:integration:sheets": "jest --config test/integration/jest-integration.json --testPathPattern=sheets",
+    "test:integration:sessions": "jest --config test/integration/jest-integration.json --testPathPattern=sessions",
+    "test:integration:submissions": "jest --config test/integration/jest-integration.json --testPathPattern=submissions",
+    "test:integration:analytics": "jest --config test/integration/jest-integration.json --testPathPattern=analytics",
+    "test:integration:workflows": "jest --config test/integration/jest-integration.json --testPathPattern=workflows",
+    "test:integration:grader": "jest --config test/integration/jest-integration.json --testPathPattern=grader",
+    "test:db:start": "bash test/scripts/test-db.sh start",
+    "test:db:stop": "bash test/scripts/test-db.sh stop",
+    "test:db:check": "bash test/scripts/test-db.sh check",
+    "test:verify": "node test/scripts/verify-setup.js",
+    "pretest:integration": "bash test/scripts/test-db.sh check"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",
@@ -36,7 +67,7 @@
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "typeorm": "^0.3.27"
+    "typeorm": "^0.3.28"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
@@ -51,6 +82,7 @@
     "@types/node": "^22.10.7",
     "@types/passport-jwt": "^4.0.1",
     "@types/supertest": "^6.0.2",
+    "dotenv": "^16.4.5",
     "eslint": "^9.18.0",
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
@@ -65,22 +97,5 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
-  },
-  "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "rootDir": "src",
-    "testRegex": ".*\\.spec\\.ts$",
-    "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
-    },
-    "collectCoverageFrom": [
-      "**/*.(t|j)s"
-    ],
-    "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
   }
 }

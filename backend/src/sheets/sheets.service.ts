@@ -54,6 +54,32 @@ export class SheetsService {
     return sheet;
   }
 
+  async update(id: string, updateSheetDto: Partial<CreateSheetDto>): Promise<Sheet> {
+    const sheet = await this.sheetRepository.findOne({ where: { id } });
+
+    if (!sheet) {
+      throw new NotFoundException(`Sheet with ID ${id} not found`);
+    }
+
+    Object.assign(sheet, updateSheetDto);
+    await this.sheetRepository.save(sheet);
+
+    return this.findOne(id);
+  }
+
+  async delete(id: string): Promise<void> {
+    // Load sheet with relationships to enable cascade delete
+    const sheet = await this.sheetRepository.findOne({
+      where: { id },
+      relations: ['questions'],
+    });
+    if (!sheet) {
+      throw new NotFoundException(`Sheet with ID ${id} not found`);
+    }
+
+    await this.sheetRepository.remove(sheet);
+  }
+
   async clone(id: string, newTitle?: string): Promise<Sheet> {
     const originalSheet = await this.findOne(id);
 
