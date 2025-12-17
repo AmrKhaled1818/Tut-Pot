@@ -71,7 +71,8 @@ class CourseService {
   }
 
   async getCoursesByTA(taId: string): Promise<CourseWithStats[]> {
-    // Backend returns courses based on user role, so we can use getAllCourses
+    // Backend filters courses based on user role - TAs only see courses they're enrolled in
+    // The backend automatically filters based on the authenticated user's role
     return this.getAllCourses();
   }
 

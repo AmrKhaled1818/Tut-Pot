@@ -29,16 +29,30 @@ export class CoursesService {
   }
 
   async findAll(userId?: string, userRole?: UserRole): Promise<Course[]> {
-    // if (userRole === UserRole.STUDENT && userId) {
-    //   // Return courses where student is enrolled
-    //   return this.courseRepository
-    //     .createQueryBuilder('course')
-    //     .leftJoinAndSelect('course.enrolledUsers', 'user')
-    //     .where('user.id = :userId', { userId })
-    //     .getMany();
-    // }
+    if (userRole === UserRole.STUDENT && userId) {
+      // Return courses where student is enrolled
+      return this.courseRepository
+        .createQueryBuilder('course')
+        .innerJoin('course.enrolledUsers', 'user', 'user.id = :userId', { userId })
+        .leftJoinAndSelect('course.enrolledUsers', 'enrolledUsers')
+        .leftJoinAndSelect('course.admin', 'admin')
+        .getMany();
+    }
 
-    // TAs and Admins see all courses
+    if (userRole === UserRole.TA && userId) {
+      // TAs see only courses where they are enrolled (assigned by admin)
+      const courses = await this.courseRepository
+        .createQueryBuilder('course')
+        .innerJoin('course.enrolledUsers', 'user', 'user.id = :userId', { userId })
+        .leftJoinAndSelect('course.enrolledUsers', 'enrolledUsers')
+        .leftJoinAndSelect('course.admin', 'admin')
+        .getMany();
+      
+      console.log(`TA ${userId} found ${courses.length} enrolled courses`);
+      return courses;
+    }
+
+    // Admins see all courses
     return this.courseRepository.find({
       relations: ['admin', 'enrolledUsers'],
     });
@@ -110,9 +124,15 @@ export class CoursesService {
         );
       }
     } else if (requesterRole === UserRole.TA) {
-      // TA can assign students to courses they manage
-      if (course.adminId !== requesterId) {
-        throw new ForbiddenException('You can only assign students to courses you manage');
+      // TA can assign students to courses they are enrolled in (assigned by admin)
+      const isTAEnrolled = course.enrolledUsers.some((u) => u.id === requesterId);
+      console.log(`TA enrollment check: TA ${requesterId} enrolled in course ${courseId}: ${isTAEnrolled}`);
+      console.log(`Course enrolled users:`, course.enrolledUsers.map((u: any) => ({ id: u.id, name: u.name, role: u.role })));
+      
+      if (!isTAEnrolled) {
+        throw new ForbiddenException(
+          `You can only assign students to courses you are assigned to. Please contact an admin to assign you to this course.`
+        );
       }
       if (user.role !== UserRole.STUDENT) {
         throw new ForbiddenException('TAs can only assign students to courses');
@@ -144,9 +164,10 @@ export class CoursesService {
     if (requesterRole === UserRole.ADMIN) {
       // Admin can unenroll anyone
     } else if (requesterRole === UserRole.TA) {
-      // TA can unenroll students from courses they manage
-      if (course.adminId !== requesterId) {
-        throw new ForbiddenException('You can only unenroll users from courses you manage');
+      // TA can unenroll students from courses they are enrolled in (assigned by admin)
+      const isTAEnrolled = course.enrolledUsers.some((u) => u.id === requesterId);
+      if (!isTAEnrolled) {
+        throw new ForbiddenException('You can only unenroll users from courses you are assigned to');
       }
     } else {
       throw new ForbiddenException('Only admins and TAs can unenroll users');

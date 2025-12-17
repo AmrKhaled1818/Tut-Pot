@@ -6,6 +6,8 @@ import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { courseService } from "@/services/course.service";
 import { sessionService } from "@/services/session.service";
 import { sheetService } from "@/services/sheet.service";
+import { analyticsService } from "@/services/analytics.service";
+import { questionService } from "@/services/question.service";
 import { useAuth } from "@/lib/auth-context";
 import { UserRole } from "@/types";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -14,6 +16,7 @@ import { SheetCard } from "@/components/ui/SheetCard";
 import { GradientButton } from "@/components/ui/GradientButton";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 export default function CourseDetailPage() {
   const params = useParams();
@@ -26,6 +29,10 @@ export default function CourseDetailPage() {
   const [activeTab, setActiveTab] = useState<"sessions" | "sheets" | "performance">("sessions");
   const [sheetsTab, setSheetsTab] = useState<"my-sheets" | "public-sheets">("my-sheets");
   const [loading, setLoading] = useState(true);
+  const [selectedSessionId, setSelectedSessionId] = useState<string>("");
+  const [sessionAnalytics, setSessionAnalytics] = useState<any>(null);
+  const [questionAnalytics, setQuestionAnalytics] = useState<any[]>([]);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(false);
 
   const courseId = params.id as string;
   const isTA = user?.role === UserRole.TA;
@@ -53,10 +60,57 @@ export default function CourseDetailPage() {
       if (user && isTA) {
         await loadSheets();
       }
+
+      // Set default selected session for analytics
+      if (uniqueSessions.length > 0) {
+        setSelectedSessionId(uniqueSessions[0].id);
+      }
     } catch (error) {
       console.error("Failed to load course:", error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedSessionId && isTA) {
+      loadSessionAnalytics();
+    }
+  }, [selectedSessionId, isTA]);
+
+  const loadSessionAnalytics = async () => {
+    if (!selectedSessionId) return;
+    setLoadingAnalytics(true);
+    try {
+      const [analytics, qAnalytics] = await Promise.all([
+        analyticsService.getSessionAnalytics(selectedSessionId),
+        analyticsService.getQuestionAnalytics(selectedSessionId),
+      ]);
+
+      // Fetch question names for each question in analytics
+      const questionAnalyticsWithNames = await Promise.all(
+        qAnalytics.map(async (qa: any) => {
+          try {
+            const question = await questionService.getQuestionById(qa.questionId);
+            return {
+              ...qa,
+              questionName: question?.title || `Question ${qa.questionId.slice(0, 8)}`,
+            };
+          } catch (error) {
+            return {
+              ...qa,
+              questionName: `Question ${qa.questionId.slice(0, 8)}`,
+            };
+          }
+        })
+      );
+
+      setSessionAnalytics(analytics);
+      setQuestionAnalytics(questionAnalyticsWithNames);
+    } catch (error) {
+      console.error("Failed to load session analytics:", error);
+    } finally {
+      setLoadingAnalytics(false);
     }
   };
 
@@ -342,17 +396,105 @@ export default function CourseDetailPage() {
           )}
 
           {activeTab === "performance" && isTA && (
-            <div className="space-y-4">
-              <Link href={`/analytics?courseId=${courseId}`}>
-                <GradientButton className="mb-4">
-                  View Full Analytics
-                </GradientButton>
-              </Link>
-              <GlassCard>
-                <p className="text-gray-400 text-center py-8">
-                  Performance analytics coming soon
-                </p>
-              </GlassCard>
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <label className="text-white font-medium">Select Session:</label>
+                  <select
+                    value={selectedSessionId}
+                    onChange={(e) => setSelectedSessionId(e.target.value)}
+                    className="px-4 py-2 rounded-lg bg-white/5 border border-white/10 text-white focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20"
+                  >
+                    {sessions.map((session) => (
+                      <option key={session.id} value={session.id} className="bg-deep-navy">
+                        {session.title || `Session ${session.id.slice(0, 8)}`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Link href={`/analytics?courseId=${courseId}`}>
+                  <GradientButton variant="secondary" size="sm">
+                    View Full Analytics
+                  </GradientButton>
+                </Link>
+              </div>
+
+              {loadingAnalytics ? (
+                <GlassCard>
+                  <p className="text-gray-400 text-center py-8">Loading analytics...</p>
+                </GlassCard>
+              ) : sessionAnalytics ? (
+                <div className="space-y-6">
+                  {/* Session Stats */}
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <GlassCard className="p-4">
+                      <p className="text-gray-400 text-sm mb-1">Total Submissions</p>
+                      <p className="text-2xl font-bold text-white">{sessionAnalytics.totalSubmissions || 0}</p>
+                    </GlassCard>
+                    <GlassCard className="p-4">
+                      <p className="text-gray-400 text-sm mb-1">Participants</p>
+                      <p className="text-2xl font-bold text-white">{sessionAnalytics.uniqueParticipants || 0}</p>
+                    </GlassCard>
+                    <GlassCard className="p-4">
+                      <p className="text-gray-400 text-sm mb-1">Average Score</p>
+                      <p className="text-2xl font-bold text-white">
+                        {sessionAnalytics.averageScore ? `${sessionAnalytics.averageScore.toFixed(1)}%` : "0%"}
+                      </p>
+                    </GlassCard>
+                    <GlassCard className="p-4">
+                      <p className="text-gray-400 text-sm mb-1">Completion Rate</p>
+                      <p className="text-2xl font-bold text-white">
+                        {sessionAnalytics.completionRate ? `${(sessionAnalytics.completionRate * 100).toFixed(1)}%` : "0%"}
+                      </p>
+                    </GlassCard>
+                  </div>
+
+                  {/* Question Analytics */}
+                  {questionAnalytics.length > 0 && (
+                    <GlassCard className="p-6">
+                      <h3 className="text-xl font-bold text-white mb-4">Question Performance</h3>
+                      <ResponsiveContainer width="100%" height={400}>
+                        <BarChart data={questionAnalytics}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
+                          <XAxis 
+                            dataKey="questionName" 
+                            stroke="#ffffff60"
+                            angle={-45}
+                            textAnchor="end"
+                            height={100}
+                          />
+                          <YAxis stroke="#ffffff60" />
+                          <Tooltip 
+                            contentStyle={{ 
+                              backgroundColor: '#1a1a2e', 
+                              border: '1px solid rgba(255,255,255,0.1)',
+                              borderRadius: '8px'
+                            }}
+                          />
+                          <Legend />
+                          <Bar dataKey="totalAttempts" fill="#7C5BFF" name="Total Attempts" />
+                          <Bar dataKey="correctAttempts" fill="#00D68F" name="Correct Attempts" />
+                          <Bar dataKey="accuracy" fill="#4AC9FF" name="Accuracy %" />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </GlassCard>
+                  )}
+
+                  {questionAnalytics.length === 0 && (
+                    <GlassCard>
+                      <p className="text-gray-400 text-center py-8">
+                        No analytics data available for this session yet
+                      </p>
+                    </GlassCard>
+                  )}
+                </div>
+              ) : (
+                <GlassCard>
+                  <p className="text-gray-400 text-center py-8">
+                    Select a session to view analytics
+                  </p>
+                </GlassCard>
+              )}
             </div>
           )}
         </div>

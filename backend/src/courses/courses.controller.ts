@@ -24,7 +24,10 @@ export class CoursesController {
 
   @Get()
   async findAll(@CurrentUser() user: User) {
-    return this.coursesService.findAll(user.id, user.role);
+    console.log(`Courses request from user: ${user.id}, role: ${user.role}`);
+    const courses = await this.coursesService.findAll(user.id, user.role);
+    console.log(`Returning ${courses.length} courses for ${user.role}`);
+    return courses;
   }
 
   @Get(':id')

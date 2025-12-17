@@ -25,8 +25,10 @@ export default function CoursesPage() {
     setLoading(true);
     try {
       let data;
-      if (user.role === UserRole.ADMIN || user.role === UserRole.TA) {
+      if (user.role === UserRole.ADMIN) {
         data = await courseService.getAllCourses();
+      } else if (user.role === UserRole.TA) {
+        data = await courseService.getCoursesByTA(user.id);
       } else {
         data = await courseService.getCoursesByStudent(user.id);
       }
