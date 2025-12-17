@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ProtectedRoute } from "@/components/layout/ProtectedRoute";
 import { UserRole } from "@/types";
 import { courseService } from "@/services/course.service";
@@ -30,15 +30,20 @@ interface SessionFormData {
 
 export default function CreateSessionPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [step, setStep] = useState(1);
   const [courses, setCourses] = useState<any[]>([]);
   const [availableSheets, setAvailableSheets] = useState<any[]>([]);
   const [selectedSheets, setSelectedSheets] = useState<any[]>([]);
+  
+  // Get courseId from URL params if provided
+  const courseIdFromUrl = searchParams.get("courseId") || "";
+  
   const [formData, setFormData] = useState<SessionFormData>({
     title: "",
     description: "",
-    courseId: "",
+    courseId: courseIdFromUrl,
     sheetIds: [],
     opensAt: "",
     closesAt: "",
@@ -52,6 +57,13 @@ export default function CreateSessionPage() {
   useEffect(() => {
     loadCourses();
   }, [user]);
+  
+  // If courseId is provided in URL, load sheets immediately
+  useEffect(() => {
+    if (courseIdFromUrl && formData.courseId === courseIdFromUrl) {
+      loadSheets();
+    }
+  }, [courseIdFromUrl]);
 
   useEffect(() => {
     if (formData.courseId) {

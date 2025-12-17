@@ -80,6 +80,7 @@ export class SessionsService {
   async findAll(courseId?: string): Promise<Session[]> {
     const query = this.sessionRepository.createQueryBuilder('session')
       .leftJoinAndSelect('session.sheets', 'sheet')
+      .leftJoinAndSelect('sheet.questions', 'question')
       .leftJoinAndSelect('session.course', 'course');
 
     if (courseId) {

@@ -61,7 +61,21 @@ export class SheetsService {
       throw new NotFoundException(`Sheet with ID ${id} not found`);
     }
 
-    Object.assign(sheet, updateSheetDto);
+    // Only update fields that are provided (not undefined)
+    if (updateSheetDto.title !== undefined) {
+      sheet.title = updateSheetDto.title;
+    }
+    if (updateSheetDto.description !== undefined) {
+      sheet.description = updateSheetDto.description;
+    }
+    if (updateSheetDto.isPublic !== undefined) {
+      sheet.isPublic = updateSheetDto.isPublic;
+    }
+    // Don't allow updating courseId through this endpoint
+    // if (updateSheetDto.courseId !== undefined) {
+    //   sheet.courseId = updateSheetDto.courseId;
+    // }
+
     await this.sheetRepository.save(sheet);
 
     return this.findOne(id);
